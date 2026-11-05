@@ -220,7 +220,7 @@ impl PlayerStates {
     /// poses up on that same clock.
     ///
     /// Malformed records and records without a session id are skipped.
-    pub(super) fn apply_ss(&mut self, records_buf: &[u8], t_s: f64) {
+    pub fn apply_ss(&mut self, records_buf: &[u8], t_s: f64) {
         self.dbg.frzw.on_ss(t_s);
 
         for record in records::split(records_buf) {
@@ -257,7 +257,7 @@ impl PlayerStates {
     /// never rebased onto again.
     ///
     /// If several snapshots arrive between two asks, only the newest is kept
-    pub(super) fn take_my_server_state(&mut self) -> Option<MyServerState> {
+    pub fn take_my_server_state(&mut self) -> Option<MyServerState> {
         self.my_server_state.take()
     }
 }

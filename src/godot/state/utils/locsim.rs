@@ -1,4 +1,5 @@
 mod predictor;
+mod smoothing;
 
 use super::super::players::MyServerState;
 use crate::{
@@ -11,6 +12,7 @@ use crate::{
 };
 use godot::prelude::{GodotClass, Vector3, godot_api};
 use predictor::{Predictor, pos_err, pos_tolerance};
+use smoothing::Smoother;
 
 #[derive(GodotClass)]
 #[class(base = RefCounted, no_init)]
@@ -29,6 +31,10 @@ pub struct LocalSim {
     ///
     /// A newer one replaces it, since only the latest matters
     pending: Option<MyServerState>,
+
+    /// Hides corrections on screen by easing the drawn position onto the sim
+    /// one
+    smoother: Smoother,
 }
 
 #[godot_api]
@@ -81,13 +87,10 @@ impl LocalSim {
             });
 
             if err.is_none_or(|e| e > pos_tolerance()) {
-                let height = state.height;
+                let before = state.pos;
                 Self::rebase(state, &server);
                 self.predictor.replay(state);
-
-                // height already includes the steps the replay just repeated,
-                // so replaying them would overshoot; keep the client's own
-                state.height = height;
+                self.smoother.correct(before, state.pos);
             }
         }
 
@@ -102,6 +105,7 @@ impl LocalSim {
         };
 
         Step::new(state, &intent).run();
+        self.smoother.decay();
         self.predictor.record(Seq(seq), intent, *state);
     }
 
@@ -112,6 +116,7 @@ impl LocalSim {
         let mut s = PlayerState::spawn(x, z);
         s.yaw = yaw;
         self.state = Some(s);
+        self.smoother.reset();
     }
 
     #[func]
@@ -124,6 +129,14 @@ impl LocalSim {
             Vector3::new(s.pos[0], s.pos[1], s.pos[2])
         })
     }
+
+    #[func]
+    fn render_pos(&self) -> Vector3 {
+        self.state.as_ref().map_or(Vector3::ZERO, |s| {
+            let [x, y, z] = self.smoother.apply(s.pos);
+            Vector3::new(x, y, z)
+        })
+    }
 }
 
 impl LocalSim {
@@ -132,6 +145,7 @@ impl LocalSim {
             state: None,
             prev_edges: None,
             predictor: Predictor::new(),
+            smoother: Smoother::new(),
             pending: None,
         }
     }

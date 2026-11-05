@@ -25,14 +25,14 @@ const CAP: usize = 64;
 /// Derived from the position quantizers, so it follows them if their steps
 /// change. It is not widened for gameplay effects: if corrections turn out
 /// to be too frequent, a margin goes here
-pub(super) fn pos_tolerance() -> f32 {
+pub fn pos_tolerance() -> f32 {
     let step = pqua::LOC_HOR.step();
     let diag = step.hypot(pqua::LOC_VER.step()).hypot(step);
     diag / 2.0
 }
 
 /// Distance between the predicted position and the one the server sent
-pub(super) fn pos_err(predicted: &PlayerState, server: [f32; 3]) -> f32 {
+pub fn pos_err(predicted: &PlayerState, server: [f32; 3]) -> f32 {
     let d = |i: usize| predicted.pos[i] - server[i];
     (d(0).powi(2) + d(1).powi(2) + d(2).powi(2)).sqrt()
 }
@@ -51,20 +51,20 @@ struct Entry {
 
 /// Remembers what the client predicted so that a snapshot can be checked
 /// against it and the unacked inputs replayed (see [`PlayerIntentSim`])
-pub(super) struct Predictor {
+pub struct Predictor {
     /// Oldest first, which is also seq order
     ring: VecDeque<Entry>,
 }
 
 impl Predictor {
-    pub(super) fn new() -> Predictor {
+    pub fn new() -> Predictor {
         Predictor { ring: VecDeque::with_capacity(CAP) }
     }
 
     /// Stores a stepped intent.
     ///
     /// At [`CAP`] the oldest entry is dropped
-    pub(super) fn record(
+    pub fn record(
         &mut self,
         seq: Seq,
         intent: PlayerIntentSim<bool>,
@@ -91,7 +91,7 @@ impl Predictor {
     /// never recored, or it already fell out of the ring).
     /// What remains is exactly the unacked intents, oldest first, for the
     /// replay
-    pub(super) fn ack(&mut self, simed_seq: Seq) -> Option<PlayerState> {
+    pub fn ack(&mut self, simed_seq: Seq) -> Option<PlayerState> {
         let predicted = self
             .ring
             .iter()
@@ -108,7 +108,7 @@ impl Predictor {
     /// Each entry's prediction is overwritten with the replayed result.
     /// Later acks compare against these, so leaving the old ones would flag
     /// a disagreement that has just been corrected.
-    pub(super) fn replay(&mut self, state: &mut PlayerState) {
+    pub fn replay(&mut self, state: &mut PlayerState) {
         for en in &mut self.ring {
             Step::new(state, &en.intent).run();
 
