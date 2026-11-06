@@ -1,0 +1,72 @@
+use crate::sim::consts::SIM_HZ;
+
+#[derive(Default)]
+struct PerSecondSummary {
+    ticks: u32,
+    acks: u32,
+    corrs: u32,
+    max_err: f32,
+}
+
+#[derive(Default)]
+pub struct LocalSimDbg {
+    /// `simed_seq` of the previous snapshot
+    last_ack: Option<u8>,
+
+    /// Ticks since the last correction
+    ticks_since_corr: u32,
+
+    per_sec_sumry: PerSecondSummary,
+}
+
+impl LocalSimDbg {
+    /// Call once per snapshot reconciled.
+    /// Returns how many seqs the ack moved since the previous snapshot:
+    /// 3 is normal (a snapshot every 3 ticks), under 3 means the server had
+    /// dry ticks, over 3 means a snapshot or intents were lost
+    pub fn on_ack(&mut self, simed_seq: u8, err: Option<f32>) -> Option<u8> {
+        self.per_sec_sumry.acks += 1;
+        if let Some(err) = err {
+            self.per_sec_sumry.max_err = self.per_sec_sumry.max_err.max(err);
+        }
+        self.last_ack
+            .replace(simed_seq)
+            .map(|prev| simed_seq.wrapping_sub(prev))
+    }
+
+    /// Call once per correction.
+    /// Returns the ticks since the previous one
+    pub fn on_corr(&mut self) -> u32 {
+        self.per_sec_sumry.corrs += 1;
+        std::mem::take(&mut self.ticks_since_corr)
+    }
+
+    /// Call once per tick.
+    /// Returns a line once per second, but only for seconds with a correction
+    /// or an error close to the tolerance
+    pub fn on_tick(&mut self, tol: f32) -> Option<String> {
+        self.ticks_since_corr += 1;
+        self.per_sec_sumry.ticks += 1;
+        if self.per_sec_sumry.ticks < SIM_HZ {
+            return None;
+        }
+
+        let line = (self.per_sec_sumry.corrs > 0
+            || self.per_sec_sumry.max_err > 0.05)
+            .then(|| {
+                format!(
+                    "acks={} corrs={} max_err={:.3} (tol {:.3})",
+                    self.per_sec_sumry.acks,
+                    self.per_sec_sumry.corrs,
+                    self.per_sec_sumry.max_err,
+                    tol
+                )
+            });
+
+        self.per_sec_sumry.ticks = 0;
+        self.per_sec_sumry.acks = 0;
+        self.per_sec_sumry.corrs = 0;
+        self.per_sec_sumry.max_err = 0.0;
+        line
+    }
+}

@@ -1,3 +1,4 @@
+mod dbg;
 mod predictor;
 mod smoothing;
 
@@ -11,6 +12,7 @@ use crate::{
     },
     util::now,
 };
+use dbg::LocalSimDbg;
 use godot::prelude::{GodotClass, Vector3, godot_api, godot_print};
 use predictor::{Predictor, pos_err, pos_tolerance};
 use smoothing::Smoother;
@@ -18,6 +20,8 @@ use smoothing::Smoother;
 #[derive(GodotClass)]
 #[class(base = RefCounted, no_init)]
 pub struct LocalSim {
+    dbg: LocalSimDbg,
+
     /// [`None`] until [`LocalSim::seed`] is called
     state: Option<PlayerState>,
 
@@ -86,6 +90,7 @@ impl LocalSim {
             let err = predicted.map(|p| {
                 pos_err(&p, [server.pose.x, server.pose.y, server.pose.z])
             });
+            let ack_step = self.dbg.on_ack(server.simed_seq.0, err);
 
             if err.is_none_or(|e| e > pos_tolerance()) {
                 let before = state.pos;
@@ -95,16 +100,21 @@ impl LocalSim {
                 self.predictor.replay(state);
                 self.smoother.correct(before, state.pos);
 
+                let since_last = self.dbg.on_corr();
+
                 // Horizontal correction, and how much of it points along the
                 // motion the client was predicting. Negative: the player was
                 // pulled back
                 let d = [state.pos[0] - before[0], state.pos[2] - before[2]];
                 let along = d[0] * vel_before[0] + d[1] * vel_before[2];
                 godot_print!(
-                    "[{}] corr seq={} err={:?} d=({:+.3}, {:+.3}) along={:+.3} vel=({:+.2}, {:+.2})",
+                    "[{}] corr seq={} err={:?} ack_step={:?} since_last={} \
+                    d=({:+.3}, {:+.3}) along={:+.3} vel=({:+.2}, {:+.2})",
                     now(),
                     server.simed_seq.0,
                     err,
+                    ack_step,
+                    since_last,
                     d[0],
                     d[1],
                     along,
@@ -127,6 +137,10 @@ impl LocalSim {
         Step::new(state, &intent).run();
         self.smoother.decay();
         self.predictor.record(Seq(seq), intent, *state);
+
+        if let Some(line) = self.dbg.on_tick(pos_tolerance()) {
+            godot_print!("[{}] 1s: {}", now(), line);
+        }
     }
 
     /// Starts the sim at the spawn defaults (standing, on the floor, at
@@ -167,6 +181,7 @@ impl LocalSim {
 impl LocalSim {
     pub fn new() -> LocalSim {
         LocalSim {
+            dbg: LocalSimDbg::default(),
             state: None,
             prev_edges: None,
             predictor: Predictor::new(),

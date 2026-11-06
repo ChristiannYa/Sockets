@@ -71,7 +71,7 @@ impl PlayerIntentQueue {
                     PlayerIntentSim::<bool> { held: int.held, edges };
             }
             None => {
-                self.dbg.on_queue_dry();
+                self.dbg.on_queue_dry(self.simed_seq.0);
                 self.last_sim = self.last_sim.held_only();
             }
         }
