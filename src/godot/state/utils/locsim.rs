@@ -10,7 +10,7 @@ use crate::{
         PlayerState, Step, consts::FLOOR_Y,
     },
 };
-use godot::prelude::{GodotClass, Vector3, godot_api};
+use godot::prelude::{GodotClass, Vector3, godot_api, godot_print};
 use predictor::{Predictor, pos_err, pos_tolerance};
 use smoothing::Smoother;
 
@@ -88,9 +88,27 @@ impl LocalSim {
 
             if err.is_none_or(|e| e > pos_tolerance()) {
                 let before = state.pos;
+                let vel_before = state.vel;
+
                 Self::rebase(state, &server);
                 self.predictor.replay(state);
                 self.smoother.correct(before, state.pos);
+
+                // Horizontal correction, and how much of it points along the
+                // motion the client was predicting. Negative: the player was
+                // pulled back
+                let d = [state.pos[0] - before[0], state.pos[2] - before[2]];
+                let along = d[0] * vel_before[0] + d[1] * vel_before[2];
+                godot_print!(
+                    "corr seq={} err={:?} d=({:+.3}, {:+.3}) along={:+.3} vel=({:+.2}, {:+.2})",
+                    server.simed_seq.0,
+                    err,
+                    d[0],
+                    d[1],
+                    along,
+                    vel_before[0],
+                    vel_before[2]
+                );
             }
         }
 
