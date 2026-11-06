@@ -104,7 +104,8 @@
         - replay exactly one intent per tick, in seq order
         - for ticks with no intent, use `held_only()` of the previous intent
 
-    8. ( ) Predictor: smoothing.
+    8. (X) Predictor: smoothing.
+       _Completed: 11/05/26 4:40 PM_
         - smooth small corrections
         - snap on large ones
 

@@ -122,6 +122,11 @@ impl LocalSim {
     #[func]
     fn is_seeded(&self) -> bool { self.state.is_some() }
 
+    #[func]
+    fn is_crouching(&self) -> bool {
+        self.state.as_ref().is_some_and(|s| s.is_crouching)
+    }
+
     /// Where the player is now, or the origin before the sim is seeded.
     #[func]
     fn pos(&self) -> Vector3 {
