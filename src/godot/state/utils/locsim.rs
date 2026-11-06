@@ -101,7 +101,7 @@ impl LocalSim {
                 let d = [state.pos[0] - before[0], state.pos[2] - before[2]];
                 let along = d[0] * vel_before[0] + d[1] * vel_before[2];
                 godot_print!(
-                    "[{:?}] corr seq={} err={:?} d=({:+.3}, {:+.3}) along={:+.3} vel=({:+.2}, {:+.2})",
+                    "[{}] corr seq={} err={:?} d=({:+.3}, {:+.3}) along={:+.3} vel=({:+.2}, {:+.2})",
                     now(),
                     server.simed_seq.0,
                     err,
