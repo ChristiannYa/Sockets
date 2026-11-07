@@ -44,10 +44,20 @@ impl<'a> Step<'a> {
             self.p.vel[0] = x * SPEED;
             self.p.vel[2] = z * SPEED;
         } else {
-            self.p.vel[0] =
-                move_toward(self.p.vel[0], 0.0, DECC * TICK_DT_F32);
-            self.p.vel[2] =
-                move_toward(self.p.vel[2], 0.0, DECC * TICK_DT_F32);
+            // Slow down along the current direction, so a diagonal stops on
+            // its own line instead of bending toward a world axis
+            let (vx, vz) = (self.p.vel[0], self.p.vel[2]);
+            let speed = vx.hypot(vz);
+
+            // Fraction of the speed kept
+            let k = if speed > 0.0 {
+                (speed - DECC * TICK_DT_F32).max(0.0) / speed
+            } else {
+                0.0
+            };
+
+            self.p.vel[0] = vx * k;
+            self.p.vel[2] = vz * k;
         }
     }
 
@@ -96,13 +106,13 @@ fn wish_dir(x: f32, z: f32, yaw: f32) -> (f32, f32) {
     (yaw_cos * x + yaw_sin * z, -yaw_sin * x + yaw_cos * z)
 }
 
-fn move_toward(from: f32, to: f32, delta: f32) -> f32 {
-    if (to - from).abs() <= delta {
-        to
-    } else {
-        from + (to - from).signum() * delta
-    }
-}
+// fn move_toward(from: f32, to: f32, delta: f32) -> f32 {
+//     if (to - from).abs() <= delta {
+//         to
+//     } else {
+//         from + (to - from).signum() * delta
+//     }
+// }
 
 #[cfg(test)]
 mod tests {
@@ -240,6 +250,31 @@ mod tests {
         Step::new(&mut p, &inp.held_only()).run();
 
         assert!(approx(p.yaw, 1.2));
+    }
+
+    #[test]
+    fn mv_hor_release_keeps_direction() {
+        let mut p = PlayerState::spawn(0.0, 0.0);
+        let inp = PlayerIntentSim::<bool> {
+            held: PlayerIntentSimHeld {
+                z: -1.0,
+                yaw: 0.4,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        Step::new(&mut p, &inp).run();
+        let dir = p.vel[2].atan2(p.vel[0]);
+
+        while p.vel[0] != 0.0 || p.vel[2] != 0.0 {
+            Step::new(&mut p, &PlayerIntentSim::<bool>::default()).run();
+            if p.vel[0] != 0.0 || p.vel[2] != 0.0 {
+                assert!(
+                    approx(p.vel[2].atan2(p.vel[0]), dir),
+                    "direction bent"
+                );
+            }
+        }
     }
 
     #[test]
