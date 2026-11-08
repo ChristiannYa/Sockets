@@ -44,12 +44,20 @@ impl<'a> Step<'a> {
             self.p.vel[0] = x * SPEED;
             self.p.vel[2] = z * SPEED;
         } else {
-            // Slow down along the current direction, so a diagonal stops on
-            // its own line instead of bending toward a world axis
+            // Brake the speed (the length of the velocity), not each axis
+            // separately, so the player stops along the line they were
+            // moving on, with the same stop time and distance in every
+            // direction.
+            //
+            // See `mv_hor_release_keeps_direction`
             let (vx, vz) = (self.p.vel[0], self.p.vel[2]);
             let speed = vx.hypot(vz);
 
-            // Fraction of the speed kept
+            // Fraction of the speed kept this tick.
+            //
+            // Multiplying both axes by it keeps their ratio, and so the
+            // direction. It's 0 when already stopped (also avoids dividing
+            // by 0) or when this tick would brake past 0
             let k = if speed > 0.0 {
                 (speed - DECC * TICK_DT_F32).max(0.0) / speed
             } else {
@@ -57,7 +65,7 @@ impl<'a> Step<'a> {
             };
 
             self.p.vel[0] = vx * k;
-            self.p.vel[2] = vz * k;
+            self.p.vel[1] = vz * k;
         }
     }
 
