@@ -46,7 +46,7 @@ impl<'a> Step<'a> {
         } else {
             // Brake the speed (the length of the velocity), not each axis
             // separately, so the player stops along the line they were
-            // moving on, with the same stop time and distance in every
+            // moving on with the same stop time and distance in every
             // direction.
             //
             // See `mv_hor_release_keeps_direction`
