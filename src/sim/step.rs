@@ -40,14 +40,13 @@ impl<'a> Step<'a> {
             self.sim_intent.held.z,
             self.sim_intent.held.yaw,
         );
+
         if x.hypot(z) > 0.01 {
             self.p.vel[0] = x * SPEED;
             self.p.vel[2] = z * SPEED;
         } else {
-            // Brake the speed (the length of the velocity), not each axis
-            // separately, so the player stops along the line they were
-            // moving on with the same stop time and distance in every
-            // direction.
+            // Slow the speed down (the length of the velocity), not each
+            // axis separately.
             //
             // See `mv_hor_release_keeps_direction`
             let (vx, vz) = (self.p.vel[0], self.p.vel[2]);
@@ -59,9 +58,13 @@ impl<'a> Step<'a> {
             // direction. It's 0 when already stopped (also avoids dividing
             // by 0) or when this tick would brake past 0
             let k = if speed > 0.0 {
-                (speed - DECC * TICK_DT_F32).max(0.0) / speed
+                // speed = hypot(5.0, 3.3) = 5.99
+                // new   = 5.99 - 0.333    = 5.66
+                // k     = 5.66 / 5.99     = 0.944 -> keep 94.4% of the speed
+                let new = (speed - DECC * TICK_DT_F32).max(0.0);
+                new / speed
             } else {
-                0.0
+                0.0 // player stops completely
             };
 
             self.p.vel[0] = vx * k;
