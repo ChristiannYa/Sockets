@@ -45,18 +45,16 @@ impl<'a> Step<'a> {
             self.p.vel[0] = x * SPEED;
             self.p.vel[2] = z * SPEED;
         } else {
-            // Slow the speed down (the length of the velocity), not each
-            // axis separately.
-            //
-            // See `mv_hor_release_keeps_direction`
+            // Decelerate along the current direction, not per axis: per-axis
+            // bends diagonal stops
+
             let (vx, vz) = (self.p.vel[0], self.p.vel[2]);
             let speed = vx.hypot(vz);
 
             // Fraction of the speed kept this tick.
             //
             // Multiplying both axes by it keeps their ratio, and so the
-            // direction. It's 0 when already stopped (also avoids dividing
-            // by 0) or when this tick would brake past 0
+            // direction
             let k = if speed > 0.0 {
                 // speed = hypot(5.0, 3.3) = 5.99
                 // new   = 5.99 - 0.333    = 5.66
@@ -71,6 +69,14 @@ impl<'a> Step<'a> {
             self.p.vel[1] = vz * k;
         }
     }
+
+    // fn move_toward(from: f32, to: f32, delta: f32) -> f32 {
+    //     if (to - from).abs() <= delta {
+    //         to
+    //     } else {
+    //         from + (to - from).signum() * delta
+    //     }
+    // }
 
     fn mv_hor_face(&mut self) { self.p.yaw = self.sim_intent.held.yaw; }
 
@@ -116,14 +122,6 @@ fn wish_dir(x: f32, z: f32, yaw: f32) -> (f32, f32) {
     let (yaw_sin, yaw_cos) = yaw.sin_cos();
     (yaw_cos * x + yaw_sin * z, -yaw_sin * x + yaw_cos * z)
 }
-
-// fn move_toward(from: f32, to: f32, delta: f32) -> f32 {
-//     if (to - from).abs() <= delta {
-//         to
-//     } else {
-//         from + (to - from).signum() * delta
-//     }
-// }
 
 #[cfg(test)]
 mod tests {
@@ -293,7 +291,7 @@ mod tests {
     fn mv_ver_jump_airtime_and_apex() {
         let mut p = PlayerState::spawn(0.0, 0.0);
         let inp = PlayerIntentSim::<bool> {
-            edges: PlayerIntentSimEdges { jump: true, ..Default::default() },
+            edges: PlayerIntentSimEdges { jump: true },
             ..Default::default()
         };
 
@@ -324,7 +322,7 @@ mod tests {
         p.is_on_floor = false;
 
         let inp = PlayerIntentSim::<bool> {
-            edges: PlayerIntentSimEdges { jump: true, ..Default::default() },
+            edges: PlayerIntentSimEdges { jump: true },
             ..Default::default()
         };
 
