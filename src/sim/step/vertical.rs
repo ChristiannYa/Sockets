@@ -41,7 +41,7 @@ mod tests {
         PlayerIntentSim, PlayerIntentSimEdges, PlayerIntentSimHeld,
         PlayerState, Step,
         consts::{CROUCH_HEIGHT, FLOOR_Y, HEIGHT},
-        step::approx,
+        step::tests::approx,
     };
 
     #[test]

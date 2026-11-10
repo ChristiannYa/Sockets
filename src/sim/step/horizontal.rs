@@ -75,7 +75,7 @@ fn wish_dir(x: f32, z: f32, yaw: f32) -> (f32, f32) {
 mod tests {
     use crate::sim::{
         PlayerIntentSim, PlayerIntentSimEdges, PlayerIntentSimHeld,
-        PlayerState, Step, consts::TICK_DT_F32, step::approx,
+        PlayerState, Step, consts::TICK_DT_F32, step::tests::approx,
     };
 
     #[test]

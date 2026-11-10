@@ -49,11 +49,11 @@ impl<'a> Step<'a> {
     }
 }
 
-fn approx(a: f32, b: f32) -> bool { (a - b).abs() < 1e-4 }
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    pub fn approx(a: f32, b: f32) -> bool { (a - b).abs() < 1e-4 }
 
     #[test]
     fn gravity_spawned_stays_put() {
