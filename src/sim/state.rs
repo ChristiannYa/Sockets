@@ -1,4 +1,4 @@
-use crate::sim::consts::{FLOOR_Y, HEIGHT};
+use crate::sim::consts::{player::HEIGHT, world::FLOOR_Y};
 
 #[derive(Debug, Clone, Copy)]
 pub struct PlayerState {

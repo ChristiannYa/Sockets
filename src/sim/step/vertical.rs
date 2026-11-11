@@ -1,5 +1,6 @@
 use super::super::consts::{
-    CROUCH_HEIGHT, CROUCH_SPEED, HEIGHT, JUMP_VEL, TICK_DT_F32,
+    TICK_DT_F32,
+    player::{CROUCH_HEIGHT, CROUCH_SPEED, HEIGHT, JUMP_VEL},
 };
 use super::Step;
 
@@ -37,11 +38,10 @@ impl<'s, 'st> VerticalStep<'s, 'st> {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
     use crate::sim::{
         PlayerIntentSim, PlayerIntentSimEdges, PlayerIntentSimHeld,
-        PlayerState, Step,
-        consts::{CROUCH_HEIGHT, FLOOR_Y, HEIGHT},
-        step::tests::approx,
+        PlayerState, Step, consts::world::FLOOR_Y, step::tests::approx,
     };
 
     #[test]

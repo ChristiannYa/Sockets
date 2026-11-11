@@ -1,5 +1,5 @@
 use super::FixedPoint;
-use crate::{pkt::FieldName, sim::consts::SPEED};
+use crate::{pkt::FieldName, sim::consts::player::SPEED};
 
 pub const VEL_Y: FixedPoint =
     FixedPoint::new(0.25, 128, FieldName::VelY.blen());

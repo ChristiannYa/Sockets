@@ -2,7 +2,7 @@ mod horizontal;
 mod vertical;
 
 use super::{
-    consts::{FLOOR_Y, GRAVITY, TICK_DT_F32},
+    consts::{TICK_DT_F32, player::GRAVITY, world::FLOOR_Y},
     intent::PlayerIntentSim,
     state::PlayerState,
 };

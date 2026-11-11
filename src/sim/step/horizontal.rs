@@ -1,4 +1,7 @@
-use super::super::consts::{DECC, SPEED, TICK_DT_F32};
+use super::super::consts::{
+    TICK_DT_F32,
+    player::{DECC, SPEED},
+};
 use super::Step;
 
 pub struct HorizontalStep<'s, 'st> {

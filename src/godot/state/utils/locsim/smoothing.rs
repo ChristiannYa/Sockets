@@ -1,4 +1,4 @@
-use crate::sim::consts::{SPEED, TICK_DT_F32};
+use crate::sim::consts::{TICK_DT_F32, player::SPEED};
 
 /// Corrections bigger than this (meters) are snapped instead of smoothed
 const SNAP_DIST: f32 = SPEED * TICK_DT_F32 * 10.0;

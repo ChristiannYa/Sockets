@@ -8,7 +8,7 @@ use crate::{
     qua::player::intent as pqua,
     sim::{
         PlayerIntentSim, PlayerIntentSimEdges, PlayerIntentSimHeld,
-        PlayerState, Step, consts::FLOOR_Y,
+        PlayerState, Step, consts::world::FLOOR_Y,
     },
     util::now,
 };
