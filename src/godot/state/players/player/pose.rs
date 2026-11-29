@@ -13,5 +13,5 @@ mod sample;
 mod track;
 
 use super::raw::RawPose;
-pub use sample::{POSE_STRIDE, PoseSample};
+pub use sample::PoseSample;
 pub use track::PoseTrack;

@@ -1,8 +1,4 @@
-use super::super::consts::{
-    TICK_DT_F32,
-    player::{CROUCH_HEIGHT, CROUCH_SPEED, HEIGHT, JUMP_VEL},
-};
-use super::Step;
+use super::{super::consts::player::JUMP_VEL, Step};
 
 pub struct VerticalStep<'s, 'st> {
     s: &'s mut Step<'st>,
@@ -13,35 +9,20 @@ impl<'s, 'st> VerticalStep<'s, 'st> {
         VerticalStep { s: step }
     }
 
-    pub fn run(&mut self) {
-        self.jump();
-        self.crouch();
-    }
+    pub fn run(&mut self) { self.jump(); }
 
     fn jump(&mut self) {
         if self.s.sim_intent.edges.jump && self.s.p.is_on_floor {
             self.s.p.vel[1] = JUMP_VEL
         }
     }
-
-    fn crouch(&mut self) {
-        if !self.s.p.is_on_floor {
-            return;
-        }
-
-        self.s.p.is_crouching = self.s.sim_intent.held.is_crouching;
-        let dir = if self.s.p.is_crouching { -1.0 } else { 1.0 };
-        let h = self.s.p.height + dir * CROUCH_SPEED * TICK_DT_F32;
-        self.s.p.height = h.clamp(CROUCH_HEIGHT, HEIGHT);
-    }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use crate::sim::{
-        PlayerIntentSim, PlayerIntentSimEdges, PlayerIntentSimHeld,
-        PlayerState, Step, consts::world::FLOOR_Y, step::tests::approx,
+        PlayerIntentSim, PlayerIntentSimEdges, PlayerState, Step,
+        consts::world::FLOOR_Y, step::tests::approx,
     };
 
     #[test]
@@ -88,68 +69,5 @@ mod tests {
 
         // Only gravity applied: -30 * (1/60)
         assert!(approx(p.vel[1], -0.5));
-    }
-
-    #[test]
-    fn crouch_takes_ten_ticks() {
-        let mut p = PlayerState::spawn(0.0, 0.0);
-        let inp = PlayerIntentSim::<bool> {
-            held: PlayerIntentSimHeld {
-                is_crouching: true,
-                ..Default::default()
-            },
-            ..Default::default()
-        };
-
-        for _ in 0..9 {
-            Step::new(&mut p, &inp).run();
-        }
-        assert!(p.height > CROUCH_HEIGHT + 0.05);
-
-        Step::new(&mut p, &inp).run();
-        assert!(approx(p.height, CROUCH_HEIGHT));
-
-        // Further cruching can't go below the minimum
-        Step::new(&mut p, &inp).run();
-        assert!(approx(p.height, CROUCH_HEIGHT))
-    }
-
-    #[test]
-    fn crouch_release_regrows() {
-        let mut p = PlayerState::spawn(0.0, 0.0);
-        let inp = PlayerIntentSim::<bool> {
-            held: PlayerIntentSimHeld {
-                is_crouching: true,
-                ..Default::default()
-            },
-            ..Default::default()
-        };
-        for _ in 0..15 {
-            Step::new(&mut p, &inp).run();
-        }
-
-        for _ in 0..15 {
-            Step::new(&mut p, &PlayerIntentSim::<bool>::default()).run();
-        }
-
-        assert!(approx(p.height, HEIGHT));
-    }
-
-    #[test]
-    fn crouch_ignored_in_air() {
-        let mut p = PlayerState::spawn(0.0, 0.0);
-        p.pos[1] = FLOOR_Y + 5.0;
-        p.is_on_floor = false;
-        let inp = PlayerIntentSim::<bool> {
-            held: PlayerIntentSimHeld {
-                is_crouching: true,
-                ..Default::default()
-            },
-            ..Default::default()
-        };
-
-        Step::new(&mut p, &inp).run();
-
-        assert!(approx(p.height, HEIGHT));
     }
 }

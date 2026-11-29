@@ -1,12 +1,7 @@
-//! Every call across the Godot–Rust boundary (FFI) has a cost, so the work is
-//! batched: one call per packet (`ingest_ss`) and one call per player per
-//! frame (`sample`). Reading records, merging partial ones, decoding and
-//! keeping the history all stay in Rust, between those two calls.
+//! Every player's state, by session id (layer 4, see [`super`])
 
 mod debug;
-mod delta;
-mod pose;
-mod raw;
+mod player;
 mod records;
 
 use super::GAP_WARN_S;
@@ -15,23 +10,13 @@ use crate::{
     pkt::Seq,
 };
 use debug::PlayersStateDbg;
-use delta::PlayerDelta;
-use pose::PoseTrack;
-pub use pose::{POSE_STRIDE, PoseSample};
-use raw::RawColor;
+use player::{PlayerDelta, PlayerState, PoseSample};
 use std::collections::HashMap;
 
 use godot::prelude::{
     GodotClass, PackedByteArray, PackedFloat32Array, PackedInt32Array,
     godot_api,
 };
-
-struct PlayerDev {
-    sid: u32,
-    seq: Option<Seq>,
-    simed_seq: Option<Seq>,
-    im_new: bool,
-}
 
 /// What the newest snapshot said about the local player, as one consistent
 /// union for the predictor to reconcile against. Handed over once, see
@@ -40,43 +25,6 @@ pub struct MyServerState {
     pub simed_seq: Seq,
     pub pose: PoseSample,
     pub vel: (f32, f32, f32),
-}
-
-struct PlayerState {
-    pose: PoseTrack,
-    color: RawColor,
-    last_seq: Option<Seq>,
-}
-
-impl PlayerState {
-    fn new() -> Self {
-        PlayerState {
-            pose: PoseTrack::new(),
-            color: RawColor::default(),
-            last_seq: None,
-        }
-    }
-
-    /// Whether a record with this sequence number should be applied.
-    ///
-    /// Records without one are always applied. Otherwise the record must be
-    /// newer than the last one applied, so late or repeated packets get
-    /// dropped.
-    fn apply_seq(&mut self, seq: Option<Seq>) -> bool {
-        let Some(seq) = seq else {
-            return true;
-        };
-
-        if self
-            .last_seq
-            .is_some_and(|last| !seq.is_newer_than(last))
-        {
-            return false;
-        }
-
-        self.last_seq = Some(seq);
-        true
-    }
 }
 
 /// State of every player, by session id
@@ -92,9 +40,6 @@ pub struct PlayerStates {
 
 #[godot_api]
 impl PlayerStates {
-    #[constant]
-    const POSE_STRIDE: i64 = POSE_STRIDE as i64;
-
     pub fn new(schema: PacketSchema) -> Self {
         PlayerStates {
             schema,

@@ -3,7 +3,6 @@ pub struct PlayerIntentSimHeld {
     pub x: f32,
     pub z: f32,
     pub yaw: f32,
-    pub is_crouching: bool,
 }
 
 /// One-shot actions, with one field per event.
@@ -87,9 +86,8 @@ pub struct PlayerIntentSim<T> {
 }
 
 impl PlayerIntentSim<bool> {
-    /// The intent to assume when the real one is missing: held state
-    /// (movement, crouch, yaw) carry over, instant actions do not (e.g.
-    /// jump, shot).
+    /// The intent to assume when the real one is missing: held state carry
+    /// over, instant actions do not
     pub fn held_only(self) -> PlayerIntentSim<bool> {
         PlayerIntentSim {
             held: self.held,

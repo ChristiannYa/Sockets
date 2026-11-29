@@ -1,7 +1,14 @@
 //! What Godot calls into.
 //!
-//! Each module here (except `utils`) holds one kind of game state, and is
-//! built from the same four layers, bottom to top.
+//! All of this couldbe written in GDScript. It's is written in Rust because
+//! every call accross the Godot-Rust boundary (FFI) has a cost, and doing
+//! this work in Godot would mean one call per field for every record.
+//! Instead the work is batched: Godot makes one call per packet
+//! (`ingest_ss`, `ingest_data`) and one per player per frame (`sample`,
+//! `latest`).
+//!
+//! Each module inside [`players`]'s `playrer` holds one kind of game state,
+//! and is built from the same four layers, bottom to top.
 //!
 //! ## (1) Groups
 //!

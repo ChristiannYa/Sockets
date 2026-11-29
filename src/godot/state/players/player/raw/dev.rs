@@ -9,10 +9,8 @@
 //! - `im_new`: it is an event, not a state. If merged it would stay `true`
 //!   forever
 
-use crate::{
-    godot::state::players::PlayerDev,
-    pkt::{FieldName, Seq},
-};
+use super::super::PlayerDev;
+use crate::pkt::{FieldName, Seq};
 
 #[derive(Default)]
 pub struct RawDev {

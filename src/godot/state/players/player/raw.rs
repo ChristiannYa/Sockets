@@ -1,3 +1,6 @@
+//! One player's groups: fields that haven't been decoded yet (layer 1, see
+//! [`crate::godot::state`])
+
 mod color;
 mod dev;
 mod pose;

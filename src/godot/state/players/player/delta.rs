@@ -1,3 +1,6 @@
+//! What one record carried about a player (layer 2, see
+//! [`crate::godot::state`])
+
 use super::raw::{RawColor, RawDev, RawPose, RawVel};
 use crate::bits::{BitReader, PacketSchema};
 
