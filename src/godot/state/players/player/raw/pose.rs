@@ -7,7 +7,6 @@ pub struct RawPose {
     y: Option<u32>,
     z: Option<u32>,
     yaw: Option<u32>,
-    is_crouching: Option<u32>,
 }
 
 impl RawPose {
@@ -17,7 +16,6 @@ impl RawPose {
             FieldName::LocationY => self.y = Some(val),
             FieldName::LocationZ => self.z = Some(val),
             FieldName::Yaw => self.yaw = Some(val),
-            FieldName::IsCrouching => self.is_crouching = Some(val),
             _ => {}
         }
     }
@@ -27,7 +25,6 @@ impl RawPose {
         self.y = new.y.or(self.y);
         self.z = new.z.or(self.z);
         self.yaw = new.yaw.or(self.yaw);
-        self.is_crouching = new.is_crouching.or(self.is_crouching);
     }
 
     pub fn decode(&self) -> Option<PoseSample> {
@@ -37,7 +34,6 @@ impl RawPose {
             y: qua::player::LOC_VER.decode(self.y?),
             z: loc_hor_qua.decode(self.z?),
             yaw: qua::player::intent::YAW.decode(self.yaw?),
-            is_crouching: self.is_crouching? == 1,
         })
     }
 }

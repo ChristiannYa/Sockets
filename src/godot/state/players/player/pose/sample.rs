@@ -2,7 +2,7 @@ use std::f32::consts::TAU;
 
 /// Floats per pose (x, y, z, yaw, is_crouching).
 /// Extends together with [PoseSample] and `to_array`.
-pub const POSE_STRIDE: usize = 5;
+pub const POSE_STRIDE: usize = 4;
 
 #[derive(Clone, Copy)]
 pub struct PoseSample {
@@ -10,18 +10,11 @@ pub struct PoseSample {
     pub y: f32,
     pub z: f32,
     pub yaw: f32,
-    pub is_crouching: bool,
 }
 
 impl PoseSample {
     pub fn to_array(self) -> [f32; POSE_STRIDE] {
-        [
-            self.x,
-            self.y,
-            self.z,
-            self.yaw,
-            if self.is_crouching { 1.0 } else { 0.0 },
-        ]
+        [self.x, self.y, self.z, self.yaw]
     }
 
     /// Slide from `older` to `newer`, `w` being the fraction of the way (0..1)
@@ -33,7 +26,7 @@ impl PoseSample {
             yaw: lerp_angle(older.yaw, newer.yaw, w),
             // A bool can't be blended, so hold the older value until the
             // newer sample's time arrives
-            is_crouching: older.is_crouching,
+            // is_crouching: older.is_crouching,
         }
     }
 }

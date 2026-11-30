@@ -51,15 +51,7 @@ impl LocalSim {
     /// Call it once per intent sent, with the same values. It does not step
     /// until [`LocalSim::seed`] has been called.
     #[func]
-    fn tick(
-        &mut self,
-        seq: u8,
-        x: f32,
-        z: f32,
-        yaw: f32,
-        is_crouching: bool,
-        jump_ct: u8,
-    ) {
+    fn tick(&mut self, seq: u8, x: f32, z: f32, yaw: f32, jump_ct: u8) {
         let counters = PlayerIntentSimEdges { jump: jump_ct };
 
         // Recorded before the seeded check on purpose. Say the seed lands
@@ -129,7 +121,6 @@ impl LocalSim {
                 x: pqua::MV.decode(pqua::MV.encode(x)),
                 z: pqua::MV.decode(pqua::MV.encode(z)),
                 yaw: pqua::YAW.decode(pqua::YAW.encode(yaw)),
-                is_crouching,
             },
             edges: counters.fired(prev),
         };
@@ -206,7 +197,6 @@ impl LocalSim {
         state.pos = [p.x, p.y, p.z];
         state.vel = [vx, vy, vz];
         state.yaw = p.yaw;
-        state.is_crouching = p.is_crouching;
 
         // Valid as long as the floor is a flat plane
         state.is_on_floor = p.y <= FLOOR_Y

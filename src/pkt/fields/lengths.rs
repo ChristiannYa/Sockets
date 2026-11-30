@@ -7,11 +7,11 @@ macro_rules! lengths {
 }
 
 #[rustfmt::skip]
-pub static FIELD_LENGTHS: [(FieldName, usize); 27] = lengths![
+pub static FIELD_LENGTHS: [(FieldName, usize); 25] = lengths![
     DevSid, DevSeq, DevSimedSeq, DevPing, DevPktId, DevImNew,
-    IntentSeq, IntentMvX, IntentMvZ, IntentYaw, IntentJump, IntentCrouch,
+    IntentSeq, IntentMvX, IntentMvZ, IntentYaw, IntentJump,
     LocationX, LocationY, LocationZ, Yaw, VelX, VelY, VelZ,
-    IsJumping, IsCrouching, IsFriendly,
+    IsJumping, IsFriendly,
     ColorH, ColorS, ColorV,
     Health, PlayerCount
 ];
@@ -31,7 +31,6 @@ impl FieldName {
             FieldName::IntentMvZ => 6,
             FieldName::IntentYaw => 10,
             FieldName::IntentJump => 3,
-            FieldName::IntentCrouch => 1,
             FieldName::LocationX => 11,
             FieldName::LocationZ => 11,
             FieldName::LocationY => 8,
@@ -45,7 +44,6 @@ impl FieldName {
             FieldName::Health => 3,
             FieldName::PlayerCount => 4,
             FieldName::IsJumping => 1,
-            FieldName::IsCrouching => 1,
             FieldName::IsFriendly => 1,
             _ => 1,
         }

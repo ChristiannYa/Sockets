@@ -89,10 +89,9 @@ impl UdpCodec {
         x: f32,
         z: f32,
         yaw: f32,
-        is_crouching: bool,
         jump_ct: u8,
     ) -> PackedByteArray {
-        let held = PlayerIntentSimHeld { x, z, yaw, is_crouching };
+        let held = PlayerIntentSimHeld { x, z, yaw };
         let edge_cts = PlayerIntentSimEdges { jump: jump_ct };
         let int = PlayerIntentSim::<u8> { held, edges: edge_cts };
         PackedByteArray::from(intent::encode(&self.schema, seq, &int))
