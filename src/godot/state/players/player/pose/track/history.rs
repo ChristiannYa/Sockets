@@ -109,8 +109,8 @@ impl PoseHistory {
 mod tests {
     use super::*;
 
-    fn pose(x: f32, is_crouching: bool) -> PoseSample {
-        PoseSample { x, y: 0.0, z: 0.0, yaw: 0.0, is_crouching }
+    fn pose(x: f32) -> PoseSample {
+        PoseSample { x, y: 0.0, z: 0.0, yaw: 0.0 }
     }
 
     fn history(items: &[(f64, PoseSample)]) -> PoseHistory {
@@ -128,7 +128,7 @@ mod tests {
 
     #[test]
     fn holds_nearest_outside_range() {
-        let h = history(&[(1.0, pose(10.0, false)), (2.0, pose(20.0, true))]);
+        let h = history(&[(1.0, pose(10.0)), (2.0, pose(20.0))]);
         assert_eq!(h.at(0.0).unwrap().x, 10.0);
         assert_eq!(h.at(5.0).unwrap().x, 20.0);
     }
@@ -136,26 +136,24 @@ mod tests {
     #[test]
     fn blends_between_samples() {
         let h = history(&[
-            (1.0, pose(10.0, false)),
-            (2.0, pose(20.0, true)),
-            (3.0, pose(40.0, true)),
+            (1.0, pose(10.0)),
+            (2.0, pose(20.0)),
+            (3.0, pose(40.0)),
         ]);
 
         let p = h.at(1.5).unwrap();
         assert!((p.x - 15.0).abs() < 1e-4);
-        assert!(!p.is_crouching); // older value held
 
         let p = h.at(2.5).unwrap();
         assert!((p.x - 30.0).abs() < 1e-4);
-        assert!(p.is_crouching);
     }
 
     #[test]
     fn drops_oldest_past_capacity() {
         let mut h = PoseHistory::new(2);
-        h.push(1.0, pose(1.0, false));
-        h.push(2.0, pose(2.0, false));
-        h.push(3.0, pose(3.0, false));
+        h.push(1.0, pose(1.0));
+        h.push(2.0, pose(2.0));
+        h.push(3.0, pose(3.0));
         assert_eq!(h.at(0.0).unwrap().x, 2.0);
     }
 
@@ -163,7 +161,7 @@ mod tests {
     fn latest_is_newest_sample() {
         assert!(PoseHistory::new(4).latest().is_none());
 
-        let h = history(&[(1.0, pose(10.0, false)), (2.0, pose(20.0, true))]);
+        let h = history(&[(1.0, pose(10.0)), (2.0, pose(20.0))]);
         assert_eq!(h.latest().unwrap().x, 20.0);
     }
 }

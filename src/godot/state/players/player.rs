@@ -12,7 +12,6 @@ use crate::pkt::Seq;
 pub use delta::PlayerDelta;
 pub use pose::PoseSample;
 use pose::PoseTrack;
-use raw::RawColor;
 
 pub struct PlayerDev {
     pub sid: u32,
@@ -23,17 +22,12 @@ pub struct PlayerDev {
 
 pub struct PlayerState {
     pub pose: PoseTrack,
-    pub color: RawColor,
     last_seq: Option<Seq>,
 }
 
 impl PlayerState {
     pub fn new() -> Self {
-        PlayerState {
-            pose: PoseTrack::new(),
-            color: RawColor::default(),
-            last_seq: None,
-        }
+        PlayerState { pose: PoseTrack::new(), last_seq: None }
     }
 
     /// Whether a record with this sequence number should be applied.

@@ -44,7 +44,12 @@ impl<'s> BitWriter<'s> {
         }
     }
 
-    fn write_ovf(&mut self, field_val: u32, field_len: usize, prog: &BufferProgress) {
+    fn write_ovf(
+        &mut self,
+        field_val: u32,
+        field_len: usize,
+        prog: &BufferProgress,
+    ) {
         let field_rem = (field_val & mask(&prog.rem_len)) as u8;
         let field_ovf = (field_val >> prog.rem_len) & mask(&prog.ovf_len);
 
@@ -72,16 +77,22 @@ impl<'s> BitWriter<'s> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::bits::{BitReader, BitWriter, schema::PacketSchema, utils::split_into_bytes};
+    use crate::bits::{
+        BitReader, BitWriter, schema::PacketSchema, utils::split_into_bytes,
+    };
     use tap::{Pipe, Tap};
 
-    fn t_write_fields(writer: &mut BitWriter, fields: &[(FieldName, u32)]) -> String {
+    fn t_write_fields(
+        writer: &mut BitWriter,
+        fields: &[(FieldName, u32)],
+    ) -> String {
         let mut bits_acc_str: String = String::from("");
 
         for (field_name, field_val) in fields.iter() {
             let field = writer.packet_schema.info_of(field_name);
 
-            let field_as_bits_str = format!("{field_val:0f_meta$b}", f_meta = field.len);
+            let field_as_bits_str =
+                format!("{field_val:0f_meta$b}", f_meta = field.len);
 
             // log::info!(
             //     "field as bits: {field_as_bits_str}, bits acc (cur): {}",
@@ -162,7 +173,7 @@ mod tests {
             (FieldName::Level, 4),
             (FieldName::Mana, 4),
             (FieldName::RocketsCount, 3),
-            (FieldName::IsCrouching, 1),
+            (FieldName::IsPremium, 1),
             (FieldName::IsFriendly, 1),
             (FieldName::KeysCount, 3),
         ])?;
@@ -177,7 +188,7 @@ mod tests {
                 (FieldName::Level, 2),
                 (FieldName::Mana, 11),
                 (FieldName::RocketsCount, 2),
-                (FieldName::IsCrouching, 0),
+                (FieldName::IsPremium, 0),
                 (FieldName::IsFriendly, 0),
                 (FieldName::KeysCount, 4),
             ];
@@ -274,7 +285,9 @@ mod tests {
             let byte_4 = format!("{:08b}", writer.buf[3]);
             let byte_5 = format!("{:08b}", writer.buf[4]);
             let byte_6 = format!("{:03b}", writer.buf[5]);
-            split_into_bytes(&format!("{byte_6}{byte_5}{byte_4}{byte_3}{byte_2}{byte_1}"))
+            split_into_bytes(&format!(
+                "{byte_6}{byte_5}{byte_4}{byte_3}{byte_2}{byte_1}"
+            ))
         };
 
         if field_writes_resl == expect {
@@ -346,11 +359,7 @@ mod tests {
             .map(|(f_name, _)| -> String {
                 let is_set = reader.isset(f_name);
                 // println!("(T) {:?} set: {is_set}", f_name);
-                if is_set {
-                    "1".to_string()
-                } else {
-                    "0".to_string()
-                }
+                if is_set { "1".to_string() } else { "0".to_string() }
             })
             .collect::<Vec<String>>()
             .join("");

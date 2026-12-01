@@ -7,13 +7,12 @@ use bitp::{
     sim::{PlayerIntentSim, PlayerIntentSimEdges, PlayerIntentSimHeld},
 };
 
-const INTENT_FIELDS: [FieldName; 6] = [
+const INTENT_FIELDS: [FieldName; 5] = [
     FieldName::IntentSeq,
     FieldName::IntentMvX,
     FieldName::IntentMvZ,
     FieldName::IntentYaw,
     FieldName::IntentJump,
-    FieldName::IntentCrouch,
 ];
 
 pub fn recv(manager: &mut Manager, skt_src: SocketAddr, buf: &[u8]) {
@@ -63,12 +62,10 @@ fn decode(
     let x = qua::player::intent::MV.decode(reader.read(&FieldName::IntentMvX));
     let z = qua::player::intent::MV.decode(reader.read(&FieldName::IntentMvZ));
     let yaw = qua::player::intent::YAW.decode(reader.read(&FieldName::IntentYaw));
-    let jump_ct = reader.read(&FieldName::IntentJump) as u8;
-    let is_crouching = reader.read(&FieldName::IntentCrouch) == 1;
+    let jump = reader.read(&FieldName::IntentJump) as u8;
 
-    let held =
-        PlayerIntentSimHeld { x, z, yaw, is_crouching };
-    let edges = PlayerIntentSimEdges { jump: jump_ct };
+    let held = PlayerIntentSimHeld { x, z, yaw };
+    let edges = PlayerIntentSimEdges { jump };
     let sim = PlayerIntentSim::<u8> { held, edges };
 
     Some((seq, sim))

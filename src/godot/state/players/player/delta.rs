@@ -1,7 +1,7 @@
 //! What one record carried about a player (layer 2, see
 //! [`crate::godot::state`])
 
-use super::raw::{RawColor, RawDev, RawPose, RawVel};
+use super::raw::{RawDev, RawPose, RawVel};
 use crate::bits::{BitReader, PacketSchema};
 
 #[derive(Default)]
@@ -9,7 +9,6 @@ pub struct PlayerDelta {
     pub dev: RawDev,
     pub pose: RawPose,
     pub vel: RawVel,
-    pub color: RawColor,
 }
 
 impl PlayerDelta {
@@ -35,7 +34,6 @@ impl PlayerDelta {
             delta.dev.set(name, val);
             delta.pose.set(name, val);
             delta.vel.set(name, val);
-            delta.color.set(name, val)
         }
 
         Some(delta)

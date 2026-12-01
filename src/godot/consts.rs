@@ -16,6 +16,4 @@ impl PlayerConsts {
     #[func] fn speed() -> f32 { player::SPEED }
     #[func] fn decc() -> f32 { player::DECC }
     #[func] fn jump_vel() -> f32 { player::JUMP_VEL }
-    #[func] fn crouch_speed() -> f32 { player::CROUCH_SPEED }
-    #[func] fn crouch_height() -> f32 { player::CROUCH_HEIGHT }
 }

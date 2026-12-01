@@ -1,6 +1,6 @@
 //! Merge does not apply for this module: merge is for state that persists
-//! accross records, like pose and color, where "keep the old values if the
-//! record lacks it" is fine. Dev fields describe one record:
+//! accross records, like pose, where "keep the old values if the record
+//! lacks it" is fine. Dev fields describe one record:
 //!
 //! - `sid`: it identifies a record. It is a key rather than something to
 //!   merge

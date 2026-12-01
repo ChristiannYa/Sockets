@@ -241,9 +241,6 @@ mod tests {
             (FieldName::DevPktId, 0),
             (FieldName::LocationX, 1008),
             (FieldName::LocationZ, 1089),
-            (FieldName::ColorH, 45),
-            (FieldName::ColorS, 5),
-            (FieldName::ColorV, 6),
         ];
 
         t_reads_match(&schema, &field_values)

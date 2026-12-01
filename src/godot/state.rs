@@ -48,8 +48,8 @@
 //!
 //! ```text
 //! record ──> delta ──┬─ pose  ──┐
-//!  (bytes)           ├─ color ──┼─> state of one player ──┐
-//!                    └─ seq   ──┘                         ├─> mod ──> Godot
+//!  (bytes)           ├─ seq   ──┼─> state of one player ──┐
+//!                    └──────────┘                         ├─> mod ──> Godot
 //!                          state of every other player ───┘
 //! ```
 

@@ -5,7 +5,7 @@ use crate::{
 use bitp::{
     bits::{BitReader, BitWriter, DecodeType},
     pkt::{FieldName, PacketKind},
-    qua::{self, player as plqua},
+    qua::player as plqua,
     rel::retx::PendingPacket,
 };
 use std::time::Instant;
@@ -59,19 +59,16 @@ impl<'w> WorldPacker<'w> {
             .players
             .iter()
             .filter(|(sid_iter, _)| **sid_iter != sid)
-            .map(|(sid, p)| {
-                self.pk(FieldsPack {
-                    id: None,
-                    fields: &p.encode_meta_fields(),
-                    sid: *sid,
-                })
+            .map(|(sid, _p)| {
+                self.pk(FieldsPack { id: None, fields: &[], sid: *sid })
             })
             .collect();
 
-        let mut buf =
-            self.header(PacketKind::Data, Some(DecodeType::Batch), None);
-        buf.extend(Self::records_buf(records));
-        buf
+        self.header(PacketKind::Data, Some(DecodeType::Batch), None)
+            .pipe(|mut buf| {
+                buf.extend(Self::records_buf(records));
+                buf
+            })
     }
 
     /// Reads every set schema field, writing each one into the writer's
@@ -94,10 +91,11 @@ impl<'w> WorldPacker<'w> {
             writer.write(field_name, &val);
         }
 
-        let mut buf =
-            self.header(PacketKind::Data, Some(DecodeType::Single), None);
-        buf.extend(writer.buf());
-        buf
+        self.header(PacketKind::Data, Some(DecodeType::Single), None)
+            .pipe(|mut buf| {
+                buf.extend(writer.buf());
+                buf
+            })
     }
 
     pub fn rel_pkting(
@@ -193,7 +191,7 @@ impl Player {
     /// the local player, but the snapshot is one buffer broadcast to
     /// everyone, so every record carries them (+16 bits per player).
     /// Optimize with per-player snapshots
-    fn encode_int_fields(&self) -> [(FieldName, u32); 9] {
+    fn encode_int_fields(&self) -> [(FieldName, u32); 8] {
         let s = &self.state;
 
         [
@@ -205,19 +203,8 @@ impl Player {
             (FieldName::VelX, plqua::VEL_HOR.encode(s.vel[0])),
             (FieldName::VelY, plqua::VEL_Y.encode(s.vel[1])),
             (FieldName::VelZ, plqua::VEL_HOR.encode(s.vel[2])),
-            (FieldName::IsCrouching, s.is_crouching as u32),
         ]
     }
 
-    fn encode_meta_fields(&self) -> [(FieldName, u32); 3] {
-        let c = &self.color;
-
-        let hsv_qua = qua::hsv();
-
-        [
-            (FieldName::ColorH, hsv_qua.h.encode(c.h)),
-            (FieldName::ColorS, hsv_qua.s.encode(c.s)),
-            (FieldName::ColorV, hsv_qua.v.encode(c.v)),
-        ]
-    }
+    // fn encode_meta_fields(&self) -> [(FieldName, u32); 3] {}
 }

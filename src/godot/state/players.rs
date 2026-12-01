@@ -62,13 +62,13 @@ impl PlayerStates {
         PackedInt32Array::from(sids.as_slice())
     }
 
-    /// Reads a Data packet and updates the color of the players it carries.
+    /// Reads a Data packet and updates the player's fixed data it carries.
     ///
     /// `buf` is `[PacketKind::Data, DecodeType]` followed by one record
     /// (single) or a records buffer (batch, layout in [`records::split`]).
     ///
-    /// Only color is taken from these records. Their poses have no snapshot
-    /// time, so only snapshots feed the pose history.
+    /// Poses are not taken from these records: they have no snapshot time,
+    /// so only snapshots feed the pose history.
     ///
     /// Malformed records and records without a session id are skipped.
     #[func]
@@ -108,17 +108,6 @@ impl PlayerStates {
         )
     }
 
-    /// `[h, s, v]` of the player, or an empty array until every color field
-    /// has been received
-    #[func]
-    fn color(&self, sid: i64) -> PackedFloat32Array {
-        u32::try_from(sid)
-            .ok()
-            .and_then(|sid| self.players.get(&sid)?.color.decode())
-            .map(|c| PackedFloat32Array::from(&[c.h, c.s, c.v][..]))
-            .unwrap_or_default()
-    }
-
     #[func]
     pub fn forget(&mut self, sid: i64) {
         if let Ok(sid) = u32::try_from(sid) {
@@ -151,11 +140,7 @@ impl PlayerStates {
             .entry(dev.sid)
             .or_insert_with(PlayerState::new);
 
-        if !player.apply_seq(dev.seq) {
-            return;
-        }
-
-        player.color.merge(&delta.color);
+        if !player.apply_seq(dev.seq) {}
     }
 
     /// Updates each player's pose from a records buffer (layout in

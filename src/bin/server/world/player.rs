@@ -1,12 +1,7 @@
 mod intent_queue;
 
 use super::{player::intent_queue::PlayerIntentQueue, sim};
-use bitp::{
-    pkt::FieldName,
-    qua,
-    sim::PlayerState,
-    util::{Hsv, rand_disk_pt_xz},
-};
+use bitp::{pkt::FieldName, qua, sim::PlayerState, util::rand_disk_pt_xz};
 use std::collections::HashMap;
 
 pub type PlayersHM = HashMap<u32, Player>;
@@ -35,42 +30,30 @@ impl Players {
 pub struct Player {
     pub state: PlayerState,
     pub intent_queue: PlayerIntentQueue,
-    pub color: Hsv,
 }
 
 impl Player {
-    pub fn new(x: f32, z: f32, color: Hsv) -> Self {
+    pub fn new(x: f32, z: f32) -> Self {
         Player {
             state: PlayerState::spawn(x, z),
             intent_queue: PlayerIntentQueue::new(),
-            color,
         }
     }
 
     /// Returns a new player along with essential spawn information fields
     /// encoded
-    pub fn spawn() -> (Player, [(FieldName, u32); 5]) {
-        let (hsv, hsv_codec) = (Hsv::rand(), qua::hsv());
-
+    pub fn spawn() -> (Player, [(FieldName, u32); 2]) {
         let ((spawn_x, spawn_z), spawn_codec) =
             (rand_disk_pt_xz(10.0), qua::player::LOC_HOR);
 
         let (enc_x, enc_z) =
             (spawn_codec.encode(spawn_x), spawn_codec.encode(spawn_z));
 
-        let fields = [
-            (FieldName::LocationX, enc_x),
-            (FieldName::LocationZ, enc_z),
-            (FieldName::ColorH, hsv_codec.h.encode(hsv.h)),
-            (FieldName::ColorS, hsv_codec.s.encode(hsv.s)),
-            (FieldName::ColorV, hsv_codec.v.encode(hsv.v)),
-        ];
+        let fields =
+            [(FieldName::LocationX, enc_x), (FieldName::LocationZ, enc_z)];
 
-        let player = Player::new(
-            spawn_codec.decode(enc_x),
-            spawn_codec.decode(enc_z),
-            Hsv::new(hsv.h, hsv.s, hsv.v),
-        );
+        let player =
+            Player::new(spawn_codec.decode(enc_x), spawn_codec.decode(enc_z));
 
         (player, fields)
     }
