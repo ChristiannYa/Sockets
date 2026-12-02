@@ -1,7 +1,7 @@
-use bitp::sim::{PlayerState, consts::player::DIAM};
-
-const PASSES: usize = 4;
-const EPS: f32 = 1e-4;
+use bitp::sim::{
+    PlayerState,
+    collision::{Object, PASSES, overlap},
+};
 
 pub struct Collision<'c> {
     ps: Vec<&'c mut PlayerState>,
@@ -16,9 +16,9 @@ impl<'c> Collision<'c> {
 
             for j in 1..self.ps.len() {
                 let (head, tail) = self.ps.split_at_mut(j);
-                let p_b = &mut *tail[0];
-                for p_a in head.iter_mut() {
-                    moved |= split(p_a, p_b)
+                let b = &mut *tail[0];
+                for a in head.iter_mut() {
+                    moved |= split(a, b)
                 }
             }
 
@@ -31,30 +31,17 @@ impl<'c> Collision<'c> {
 
 /// Pushes 2 overlapping players apart along the x/z line between them.
 /// Returns wether anything moved.
-fn split(p_a: &mut PlayerState, p_b: &mut PlayerState) -> bool {
-    // No vertical overlap (feet are pos[1], top is pos[1] + height): one
-    // player is above the other, so they don't collide
-    if p_a.pos[1] >= p_b.pos[1] + p_b.height
-        || p_b.pos[1] >= p_a.pos[1] + p_a.height
-    {
+fn split(a: &mut PlayerState, b: &mut PlayerState) -> bool {
+    let Some(o) = overlap(&Object::from(&*a), &Object::from(&*b)) else {
         return false;
-    }
+    };
 
-    let (del_x, del_z) = (p_b.pos[0] - p_a.pos[0], p_b.pos[2] - p_a.pos[2]);
-    let dist = del_x.hypot(del_z);
-    if dist >= DIAM - EPS {
-        return false;
-    }
+    let push = o.depth * 0.5;
 
-    // Excatly on top of each other: fixed direction, never random
-    let (n_x, n_z) =
-        if dist > EPS { (del_x / dist, del_z / dist) } else { (1.0, 0.0) };
-    let push = (DIAM - dist) * 0.5;
-
-    p_a.pos[0] -= n_x * push;
-    p_a.pos[2] -= n_z * push;
-    p_b.pos[0] += n_x * push;
-    p_b.pos[2] += n_z * push;
+    a.pos[0] -= o.n[0] * push;
+    a.pos[2] -= o.n[1] * push;
+    b.pos[0] += o.n[0] * push;
+    b.pos[2] += o.n[1] * push;
 
     true
 }
@@ -62,7 +49,7 @@ fn split(p_a: &mut PlayerState, p_b: &mut PlayerState) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use bitp::sim::consts::player::RADIUS;
+    use bitp::sim::{PlayerState, consts::player::RADIUS};
 
     fn dist(p_a: &PlayerState, p_b: &PlayerState) -> f32 {
         (p_b.pos[0] - p_a.pos[0]).hypot(p_b.pos[2] - p_a.pos[2])

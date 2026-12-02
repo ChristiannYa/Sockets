@@ -1,7 +1,7 @@
 use crate::{
     pkt::Seq,
     qua::player as pqua,
-    sim::{PlayerIntentSim, PlayerState, Step},
+    sim::{PlayerIntentSim, PlayerState, collision::Object},
     util::now,
 };
 use std::collections::VecDeque;
@@ -108,9 +108,9 @@ impl Predictor {
     /// Each entry's prediction is overwritten with the replayed result.
     /// Later acks compare against these, so leaving the old ones would flag
     /// a disagreement that has just been corrected.
-    pub fn replay(&mut self, state: &mut PlayerState) {
+    pub fn replay(&mut self, state: &mut PlayerState, objs: &[Object]) {
         for en in &mut self.ring {
-            Step::new(state, &en.intent).run();
+            super::step(state, &en.intent, objs);
 
             // If the overwrite did not occur, the next snapshot would be
             // compared against a prediction from before the correction

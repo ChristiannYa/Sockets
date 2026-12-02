@@ -129,9 +129,10 @@ impl UdpState {
 
     /// Takes a whole snapshot packet and updates the players from it.
     ///
-    /// `arrival_s` is when it arrived. Returns `false` when the packet was
-    /// dropped: too short, or not newer than the last snapshot (a duplicate
-    /// or a reordered packet).
+    /// `arrival_s` is when it arrived.
+    ///
+    /// Returns `false` when the packet was dropped: too short, or not newer
+    /// than the last snapshot (a duplicate or a reordered packet).
     #[func]
     fn ingest_ss(&mut self, buf: PackedByteArray, arrival_s: f64) -> bool {
         let (Some([_, lo, hi]), Some(records)) = buf
@@ -150,16 +151,17 @@ impl UdpState {
 
         self.dbg.ss_wtch.track_gap(arrival_s, ss_s);
 
-        {
-            let server = {
-                let mut players = self.players.bind_mut();
-                players.apply_ss(records, ss_s);
-                players.take_my_server_state()
-            };
+        let (my_server_state, objs) = {
+            let mut players = self.players.bind_mut();
+            players.apply_ss(records, ss_s);
+            (players.take_my_server_state(), players.remote_objs())
+        };
 
-            if let Some(server) = server {
-                self.locsim.bind_mut().push_server_state(server);
-            }
+        let mut locsim = self.locsim.bind_mut();
+        locsim.set_objs(objs);
+
+        if let Some(server) = my_server_state {
+            locsim.push_server_state(server);
         }
 
         true

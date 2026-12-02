@@ -8,7 +8,9 @@ use crate::{
     qua::player::intent as pqua,
     sim::{
         PlayerIntentSim, PlayerIntentSimEdges, PlayerIntentSimHeld,
-        PlayerState, Step, consts::world::FLOOR_Y,
+        PlayerState, Step,
+        collision::{Object, push_out},
+        consts::world::FLOOR_Y,
     },
     util::now,
 };
@@ -24,6 +26,9 @@ pub struct LocalSim {
 
     /// [`None`] until [`LocalSim::seed`] is called
     state: Option<PlayerState>,
+
+    /// Other player's newest known positions. for [`push_out`]
+    objs: Vec<Object>,
 
     /// Counters of the last intent sent, stepped or not. [`None`] for the
     /// first one, which seeds them (see [`PlayerIntentSimEdges::fired`])
@@ -89,7 +94,7 @@ impl LocalSim {
                 let vel_before = state.vel;
 
                 Self::rebase(state, &server);
-                self.predictor.replay(state);
+                self.predictor.replay(state, &self.objs);
                 self.smoother.correct(before, state.pos);
 
                 let since_last = self.dbg.on_corr();
@@ -125,7 +130,7 @@ impl LocalSim {
             edges: counters.fired(prev),
         };
 
-        Step::new(state, &intent).run();
+        step(state, &intent, &self.objs);
         self.smoother.decay();
         self.predictor.record(Seq(seq), intent, *state);
 
@@ -169,12 +174,15 @@ impl LocalSim {
         LocalSim {
             dbg: LocalSimDbg::default(),
             state: None,
+            objs: Vec::new(),
             prev_edges: None,
             predictor: Predictor::new(),
             smoother: Smoother::new(),
             pending: None,
         }
     }
+
+    pub fn set_objs(&mut self, objs: Vec<Object>) { self.objs = objs }
 
     pub fn push_server_state(&mut self, server: MyServerState) {
         self.pending = Some(server);
@@ -196,4 +204,13 @@ impl LocalSim {
         // Valid as long as the floor is a flat plane
         state.is_on_floor = p.y <= FLOOR_Y
     }
+}
+
+fn step(
+    state: &mut PlayerState,
+    intent: &PlayerIntentSim<bool>,
+    objs: &[Object],
+) {
+    Step::new(state, intent).run();
+    push_out(&mut state.pos, state.height, objs);
 }

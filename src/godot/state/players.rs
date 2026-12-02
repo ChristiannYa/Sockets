@@ -8,15 +8,15 @@ use super::GAP_WARN_S;
 use crate::{
     bits::{DecodeType, PacketSchema},
     pkt::Seq,
+    sim::{collision::Object, consts::player::HEIGHT},
 };
 use debug::PlayersStateDbg;
-use player::{PlayerDelta, PlayerState, PoseSample};
-use std::collections::HashMap;
-
 use godot::prelude::{
     GodotClass, PackedByteArray, PackedFloat32Array, PackedInt32Array,
     godot_api,
 };
+use player::{PlayerDelta, PlayerState, PoseSample};
+use std::collections::HashMap;
 
 /// What the newest snapshot said about the local player, as one consistent
 /// union for the predictor to reconcile against. Handed over once, see
@@ -189,5 +189,22 @@ impl PlayerStates {
     /// If several snapshots arrive between two asks, only the newest is kept
     pub fn take_my_server_state(&mut self) -> Option<MyServerState> {
         self.my_server_state.take()
+    }
+
+    /// Every other player's newest known position, as collision objects
+    pub fn remote_objs(&self) -> Vec<Object> {
+        // We can't tell which player is us until our own sid is known, and
+        // colliding with our own snapshot would push us around
+        let Some(me) = self.my_sid else {
+            return Vec::new();
+        };
+
+        self.players
+            .iter()
+            .filter(|(sid, _)| **sid != me)
+            .filter_map(|(_, p)| p.pose.latest())
+            // Snapshots carry no height yet: everyone is standing
+            .map(|s| Object { pos: [s.x, s.y, s.z], h: HEIGHT })
+            .collect()
     }
 }
