@@ -1,7 +1,8 @@
+use super::LocalSim;
 use crate::{
     pkt::Seq,
     qua::player as pqua,
-    sim::{PlayerIntentSim, PlayerState, collision::Object},
+    sim::{PlayerIntentSim, PlayerState, Step, collision::Object},
     util::now,
 };
 use std::collections::VecDeque;
@@ -110,7 +111,10 @@ impl Predictor {
     /// a disagreement that has just been corrected.
     pub fn replay(&mut self, state: &mut PlayerState, objs: &[Object]) {
         for en in &mut self.ring {
-            super::step(state, &en.intent, objs);
+            // Must step exactly like LocalSim::tick (movement then
+            // collisions), or every correction would replay without them
+            Step::new(state, &en.intent).run();
+            LocalSim::resolve_collisions(state, objs);
 
             // If the overwrite did not occur, the next snapshot would be
             // compared against a prediction from before the correction

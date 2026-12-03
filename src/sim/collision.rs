@@ -55,15 +55,14 @@ pub fn overlap(a: &Object, b: &Object) -> Option<Overlap> {
 }
 
 /// Pushes `pos` fully out of every object. The objects don't move
-pub fn push_out(pos: &mut [f32; 3], h: f32, objects: &[Object]) {
+pub fn push_out(object: &mut Object, objects: &[Object]) {
     for _ in 0..PASSES {
         let mut moved = false;
         for obj in objects {
-            let me = Object { pos: *pos, h };
-            if let Some(o) = overlap(&me, obj) {
+            if let Some(o) = overlap(object, obj) {
                 // n points from us to the object, so go the other way
-                pos[0] -= o.n[0] * o.depth;
-                pos[2] -= o.n[1] * o.depth;
+                object.pos[0] -= o.n[0] * o.depth;
+                object.pos[2] -= o.n[1] * o.depth;
                 moved = true;
             }
         }

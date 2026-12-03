@@ -1,3 +1,6 @@
+// @TODO:
+// rename module to localsim
+
 mod dbg;
 mod predictor;
 mod smoothing;
@@ -130,7 +133,9 @@ impl LocalSim {
             edges: counters.fired(prev),
         };
 
-        step(state, &intent, &self.objs);
+        Step::new(state, &intent).run();
+
+        Self::resolve_collisions(state, &self.objs);
         self.smoother.decay();
         self.predictor.record(Seq(seq), intent, *state);
 
@@ -204,13 +209,14 @@ impl LocalSim {
         // Valid as long as the floor is a flat plane
         state.is_on_floor = p.y <= FLOOR_Y
     }
-}
 
-fn step(
-    state: &mut PlayerState,
-    intent: &PlayerIntentSim<bool>,
-    objs: &[Object],
-) {
-    Step::new(state, intent).run();
-    push_out(&mut state.pos, state.height, objs);
+    /// Pushes us out of the other objects.
+    /// Only we move: the client's version of the server's collision
+    /// resolver, where if both objects are players, it splits/pushes them
+    /// appart
+    fn resolve_collisions(state: &mut PlayerState, objs: &[Object]) {
+        let mut me = Object::from(&*state);
+        push_out(&mut me, objs);
+        state.pos = me.pos;
+    }
 }
