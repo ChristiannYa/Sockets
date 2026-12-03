@@ -1,5 +1,5 @@
 mod clock;
-mod locsim;
+mod localsim;
 
 pub use clock::Clock;
-pub use locsim::LocalSim;
+pub use localsim::LocalSim;

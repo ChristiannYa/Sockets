@@ -102,7 +102,7 @@ const GAP_WARN_S: f64 = 3.0 * SS_INTV_S;
 #[class(base = RefCounted, no_init)]
 pub struct UdpState {
     players: Gd<PlayerStates>,
-    locsim: Gd<LocalSim>,
+    localsim: Gd<LocalSim>,
     clock: Clock,
     dbg: StateDebug,
 }
@@ -114,7 +114,7 @@ impl UdpState {
         let schema = PacketSchema::build(&FIELD_LENGTHS).unwrap();
         Gd::from_init_fn(|_| Self {
             players: Gd::from_object(PlayerStates::new(schema)),
-            locsim: Gd::from_object(LocalSim::new()),
+            localsim: Gd::from_object(LocalSim::new()),
             clock: Clock::new(),
             dbg: StateDebug::default(),
         })
@@ -124,7 +124,7 @@ impl UdpState {
     fn players(&self) -> Gd<PlayerStates> { self.players.clone() }
 
     #[func]
-    fn locsim(&self) -> Gd<LocalSim> { self.locsim.clone() }
+    fn localsim(&self) -> Gd<LocalSim> { self.localsim.clone() }
 
     /// Takes a whole snapshot packet and applies it: every player's pose,
     /// then what the local sim needs from it (see [`Self::apply_ss`]).
@@ -173,10 +173,10 @@ impl UdpState {
             (players.take_my_server_state(), players.remote_bodies())
         };
 
-        let mut locsim = self.locsim.bind_mut();
-        locsim.set_bodies(bodies);
+        let mut localsim = self.localsim.bind_mut();
+        localsim.set_bodies(bodies);
         if let Some(s) = my_server_state {
-            locsim.push_server_state(s)
+            localsim.push_server_state(s)
         }
     }
 }
