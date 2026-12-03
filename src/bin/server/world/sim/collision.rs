@@ -1,6 +1,6 @@
 use bitp::sim::{
     PlayerState,
-    collision::{Body, PASSES, overlap},
+    collision::{Body, overlap, relax},
 };
 
 pub struct Collision<'c> {
@@ -11,21 +11,17 @@ impl<'c> Collision<'c> {
     pub fn new(ps: Vec<&'c mut PlayerState>) -> Self { Collision { ps } }
 
     pub fn resolve(&mut self) {
-        for _ in 0..PASSES {
+        relax(|| {
             let mut moved = false;
-
             for j in 1..self.ps.len() {
                 let (head, tail) = self.ps.split_at_mut(j);
                 let b = &mut *tail[0];
                 for a in head.iter_mut() {
-                    moved |= split(a, b)
+                    moved |= split(a, b);
                 }
             }
-
-            if !moved {
-                break;
-            }
-        }
+            moved
+        });
     }
 }
 

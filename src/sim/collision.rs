@@ -1,7 +1,19 @@
 use super::PlayerState;
 use crate::sim::consts::player::RADIUS;
 
-pub const PASSES: usize = 4;
+/// Max collision passes per tick.
+///
+/// One push can shove a body into another one, so it repeats until nothing
+/// moves. The cap keeps a tight crowd from looping forever: whatever overlap
+/// remains is left for the next tick
+const PASSES: usize = 4;
+
+/// Distances under this (meters) count as zero.
+///
+/// - Bodies closerr than `reach` by less than this count as just touching, so
+///   float noise doesn't cause tiny pushes that keep every pass "moving"
+/// - Centers closer than this have no usable direction between them, so a
+///   fixed one is used
 const EPS: f32 = 1e-4;
 
 /// An upright cylinder: feet at `pos[1]`, `h` tall, `r` wide.
@@ -64,9 +76,20 @@ pub fn overlap(a: &Body, b: &Body) -> Option<Overlap> {
     Some(Overlap { n, depth: reach - dist })
 }
 
+/// Runs `pass` until it moves nothing, at most [`PASSES`] times.
+///
+/// `pass` returns whether it moved anything
+pub fn relax(mut pass: impl FnMut() -> bool) {
+    for _ in 0..PASSES {
+        if !pass() {
+            break;
+        }
+    }
+}
+
 /// Pushes `body` fully out of every body. The bodies don't move
 pub fn push_out(body: &mut Body, bodies: &[Body]) {
-    for _ in 0..PASSES {
+    relax(|| {
         let mut moved = false;
         for bod in bodies {
             if let Some(o) = overlap(body, bod) {
@@ -76,8 +99,6 @@ pub fn push_out(body: &mut Body, bodies: &[Body]) {
                 moved = true;
             }
         }
-        if !moved {
-            break;
-        }
-    }
+        moved
+    });
 }
