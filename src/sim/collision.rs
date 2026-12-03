@@ -1,19 +1,26 @@
 use super::PlayerState;
-use crate::sim::consts::player::DIAM;
+use crate::sim::consts::player::RADIUS;
 
 pub const PASSES: usize = 4;
 const EPS: f32 = 1e-4;
 
-pub struct Object {
+/// An upright cylinder: feet at `pos[1]`, `h` tall, `r` wide.
+///
+/// Fits players and round props (trees, posts). Walls and other box shapes
+/// don't fit: they would need their own shape and box-vs-cylinder overlap
+pub struct Body {
     pub pos: [f32; 3],
     pub h: f32,
+    pub r: f32,
 }
 
-impl From<&PlayerState> for Object {
-    fn from(p: &PlayerState) -> Self { Object { pos: p.pos, h: p.height } }
+impl From<&PlayerState> for Body {
+    fn from(p: &PlayerState) -> Self {
+        Body { pos: p.pos, h: p.height, r: RADIUS }
+    }
 }
 
-/// How two overlapping players should be pushed apart
+/// How two overlapping bodies should be pushed apart
 pub struct Overlap {
     /// Unit (x, z) direction from `a` to `b`
     pub n: [f32; 2],
@@ -23,9 +30,9 @@ pub struct Overlap {
 }
 
 /// [`None`] when they don't overlap, either vertically or on x/z
-pub fn overlap(a: &Object, b: &Object) -> Option<Overlap> {
+pub fn overlap(a: &Body, b: &Body) -> Option<Overlap> {
     // No vertical overlap (feet are pos[1], top is pos[1] + height): one
-    // player is above the other, so they don't collide
+    // body is above the other, so they don't collide
     if a.pos[1] >= b.pos[1] + b.h || b.pos[1] >= a.pos[1] + a.h {
         return None;
     }
@@ -34,8 +41,11 @@ pub fn overlap(a: &Object, b: &Object) -> Option<Overlap> {
     let (dx, dz) = (b.pos[0] - a.pos[0], b.pos[2] - a.pos[2]);
     let dist = dx.hypot(dz);
 
-    // Space between players
-    if dist >= DIAM - EPS {
+    // Center-to-center distance at which they touch
+    let reach = a.r + b.r;
+
+    // Space between bodies
+    if dist >= reach - EPS {
         return None;
     }
 
@@ -51,18 +61,18 @@ pub fn overlap(a: &Object, b: &Object) -> Option<Overlap> {
         [1.0, 0.0]
     };
 
-    Some(Overlap { n, depth: DIAM - dist })
+    Some(Overlap { n, depth: reach - dist })
 }
 
-/// Pushes `pos` fully out of every object. The objects don't move
-pub fn push_out(object: &mut Object, objects: &[Object]) {
+/// Pushes `body` fully out of every body. The bodies don't move
+pub fn push_out(body: &mut Body, bodies: &[Body]) {
     for _ in 0..PASSES {
         let mut moved = false;
-        for obj in objects {
-            if let Some(o) = overlap(object, obj) {
-                // n points from us to the object, so go the other way
-                object.pos[0] -= o.n[0] * o.depth;
-                object.pos[2] -= o.n[1] * o.depth;
+        for bod in bodies {
+            if let Some(o) = overlap(body, bod) {
+                // n points from us to the body, so go the other way
+                body.pos[0] -= o.n[0] * o.depth;
+                body.pos[2] -= o.n[1] * o.depth;
                 moved = true;
             }
         }

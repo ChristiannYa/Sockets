@@ -151,14 +151,14 @@ impl UdpState {
 
         self.dbg.ss_wtch.track_gap(arrival_s, ss_s);
 
-        let (my_server_state, objs) = {
+        let (my_server_state, bodies) = {
             let mut players = self.players.bind_mut();
             players.apply_ss(records, ss_s);
-            (players.take_my_server_state(), players.remote_objs())
+            (players.take_my_server_state(), players.remote_bodies())
         };
 
         let mut locsim = self.locsim.bind_mut();
-        locsim.set_objs(objs);
+        locsim.set_bodies(bodies);
 
         if let Some(server) = my_server_state {
             locsim.push_server_state(server);

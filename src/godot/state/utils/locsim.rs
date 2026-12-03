@@ -12,7 +12,7 @@ use crate::{
     sim::{
         PlayerIntentSim, PlayerIntentSimEdges, PlayerIntentSimHeld,
         PlayerState, Step,
-        collision::{Object, push_out},
+        collision::{Body, push_out},
         consts::world::FLOOR_Y,
     },
     util::now,
@@ -31,7 +31,7 @@ pub struct LocalSim {
     state: Option<PlayerState>,
 
     /// Other player's newest known positions. for [`push_out`]
-    objs: Vec<Object>,
+    bodies: Vec<Body>,
 
     /// Counters of the last intent sent, stepped or not. [`None`] for the
     /// first one, which seeds them (see [`PlayerIntentSimEdges::fired`])
@@ -97,7 +97,7 @@ impl LocalSim {
                 let vel_before = state.vel;
 
                 Self::rebase(state, &server);
-                self.predictor.replay(state, &self.objs);
+                self.predictor.replay(state, &self.bodies);
                 self.smoother.correct(before, state.pos);
 
                 let since_last = self.dbg.on_corr();
@@ -135,7 +135,7 @@ impl LocalSim {
 
         Step::new(state, &intent).run();
 
-        Self::resolve_collisions(state, &self.objs);
+        Self::resolve_collisions(state, &self.bodies);
         self.smoother.decay();
         self.predictor.record(Seq(seq), intent, *state);
 
@@ -179,7 +179,7 @@ impl LocalSim {
         LocalSim {
             dbg: LocalSimDbg::default(),
             state: None,
-            objs: Vec::new(),
+            bodies: Vec::new(),
             prev_edges: None,
             predictor: Predictor::new(),
             smoother: Smoother::new(),
@@ -187,7 +187,7 @@ impl LocalSim {
         }
     }
 
-    pub fn set_objs(&mut self, objs: Vec<Object>) { self.objs = objs }
+    pub fn set_bodies(&mut self, bodies: Vec<Body>) { self.bodies = bodies }
 
     pub fn push_server_state(&mut self, server: MyServerState) {
         self.pending = Some(server);
@@ -210,13 +210,13 @@ impl LocalSim {
         state.is_on_floor = p.y <= FLOOR_Y
     }
 
-    /// Pushes us out of the other objects.
+    /// Pushes us out of the other bodies.
     /// Only we move: the client's version of the server's collision
-    /// resolver, where if both objects are players, it splits/pushes them
+    /// resolver, where if both bodies are players, it splits/pushes them
     /// appart
-    fn resolve_collisions(state: &mut PlayerState, objs: &[Object]) {
-        let mut me = Object::from(&*state);
-        push_out(&mut me, objs);
+    fn resolve_collisions(state: &mut PlayerState, bodies: &[Body]) {
+        let mut me = Body::from(&*state);
+        push_out(&mut me, bodies);
         state.pos = me.pos;
     }
 }

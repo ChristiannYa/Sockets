@@ -1,6 +1,6 @@
 use bitp::sim::{
     PlayerState,
-    collision::{Object, PASSES, overlap},
+    collision::{Body, PASSES, overlap},
 };
 
 pub struct Collision<'c> {
@@ -32,7 +32,7 @@ impl<'c> Collision<'c> {
 /// Pushes 2 overlapping players apart along the x/z line between them.
 /// Returns wether anything moved.
 fn split(a: &mut PlayerState, b: &mut PlayerState) -> bool {
-    let Some(o) = overlap(&Object::from(&*a), &Object::from(&*b)) else {
+    let Some(o) = overlap(&Body::from(&*a), &Body::from(&*b)) else {
         return false;
     };
 

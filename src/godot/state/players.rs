@@ -8,7 +8,10 @@ use super::GAP_WARN_S;
 use crate::{
     bits::{DecodeType, PacketSchema},
     pkt::Seq,
-    sim::{collision::Object, consts::player::HEIGHT},
+    sim::{
+        collision::Body,
+        consts::player::{HEIGHT, RADIUS},
+    },
 };
 use debug::PlayersStateDbg;
 use godot::prelude::{
@@ -191,8 +194,8 @@ impl PlayerStates {
         self.my_server_state.take()
     }
 
-    /// Every other player's newest known position, as collision objects
-    pub fn remote_objs(&self) -> Vec<Object> {
+    /// Every other player's newest known position, as collision bodies
+    pub fn remote_bodies(&self) -> Vec<Body> {
         // We can't tell which player is us until our own sid is known, and
         // colliding with our own snapshot would push us around
         let Some(me) = self.my_sid else {
@@ -204,7 +207,7 @@ impl PlayerStates {
             .filter(|(sid, _)| **sid != me)
             .filter_map(|(_, p)| p.pose.latest())
             // Snapshots carry no height yet: everyone is standing
-            .map(|s| Object { pos: [s.x, s.y, s.z], h: HEIGHT })
+            .map(|s| Body { pos: [s.x, s.y, s.z], h: HEIGHT, r: RADIUS })
             .collect()
     }
 }
