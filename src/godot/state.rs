@@ -61,7 +61,6 @@ use crate::{bits::PacketSchema, pkt::FIELD_LENGTHS, sim::consts::SS_INTV_S};
 use dbg::StateDebug;
 use godot::prelude::{Gd, GodotClass, PackedByteArray, godot_api};
 use players::PlayerStates;
-use tap::Pipe;
 use utils::{Clock, LocalSim};
 
 /// `[PacketKind::Ss, tick_lo, tick_hi]`, followed by the records
@@ -127,30 +126,47 @@ impl UdpState {
     #[func]
     fn locsim(&self) -> Gd<LocalSim> { self.locsim.clone() }
 
-    /// Takes a whole snapshot packet and updates the players from it.
+    /// Takes a whole snapshot packet and applies it: every player's pose,
+    /// then what the local sim needs from it (see [`Self::apply_ss`]).
     ///
-    /// `arrival_s` is when it arrived.
+    /// `arrival_s` is when it arrived
     ///
     /// Returns `false` when the packet was dropped: too short, or not newer
     /// than the last snapshot (a duplicate or a reordered packet).
     #[func]
     fn ingest_ss(&mut self, buf: PackedByteArray, arrival_s: f64) -> bool {
-        let (Some([_, lo, hi]), Some(records)) = buf
-            .as_slice()
-            .pipe(|b| (b.get(..SS_HEADER_LEN), b.get(SS_HEADER_LEN..)))
-        else {
+        let Some((tick, records)) = Self::split_ss(buf.as_slice()) else {
             return false;
         };
 
-        let Some(ss_s) = self
-            .clock
-            .accept(u16::from_le_bytes([*lo, *hi]), arrival_s)
-        else {
+        let Some(ss_s) = self.clock.accept(tick, arrival_s) else {
             return false;
         };
-
         self.dbg.ss_wtch.track_gap(arrival_s, ss_s);
 
+        self.apply_ss(records, ss_s);
+        true
+    }
+
+    /// The moment in the past that should be on screen right now
+    #[func]
+    fn render_t(&self, now_s: f64) -> f64 { now_s - RENDER_DELAY_S }
+}
+
+impl UdpState {
+    /// Splits a snapshot packet into its server tick and its records, or
+    /// [`None`] when it's too short
+    fn split_ss(buf: &[u8]) -> Option<(u16, &[u8])> {
+        let &[_, lo, hi] = buf.get(..SS_HEADER_LEN)? else {
+            return None;
+        };
+        Some((u16::from_le_bytes([lo, hi]), buf.get(SS_HEADER_LEN..)?))
+    }
+
+    /// Updates every player from the snapshot, then hands the local sim what
+    /// it needs from it: our server state to reconcile against, and the
+    /// other player bodies to collide with
+    fn apply_ss(&mut self, records: &[u8], ss_s: f64) {
         let (my_server_state, bodies) = {
             let mut players = self.players.bind_mut();
             players.apply_ss(records, ss_s);
@@ -159,15 +175,8 @@ impl UdpState {
 
         let mut locsim = self.locsim.bind_mut();
         locsim.set_bodies(bodies);
-
-        if let Some(server) = my_server_state {
-            locsim.push_server_state(server);
+        if let Some(s) = my_server_state {
+            locsim.push_server_state(s)
         }
-
-        true
     }
-
-    /// The moment in the past that should be on screen right now
-    #[func]
-    fn render_t(&self, now_s: f64) -> f64 { now_s - RENDER_DELAY_S }
 }
