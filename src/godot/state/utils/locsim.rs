@@ -210,10 +210,13 @@ impl LocalSim {
         state.is_on_floor = p.y <= FLOOR_Y
     }
 
-    /// Pushes us out of the other bodies.
-    /// Only we move: the client's version of the server's collision
-    /// resolver, where if both bodies are players, it splits/pushes them
-    /// appart
+    /// Pushes us fully out of the other bodies, which stay put. A
+    /// prediction of the server's collision, so we don't sink into others
+    /// while waiting for its result.
+    ///
+    /// If we shove another body, the server moves them, but here they stay
+    /// put until a snapshot shows them moving. Our prediction falls slightly
+    /// behind, and the next snapshot corrects it
     fn resolve_collisions(state: &mut PlayerState, bodies: &[Body]) {
         let mut me = Body::from(&*state);
         push_out(&mut me, bodies);

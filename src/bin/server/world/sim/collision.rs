@@ -3,6 +3,12 @@ use bitp::sim::{
     collision::{Body, overlap, relax},
 };
 
+/// The **authoritative** collision: after very player has stepped,
+/// overlapping pairs are split evenly. **Everyone's real position after a
+/// collision comes from here**.
+///
+/// Clients only send intents, never positions, so their own collision
+/// prediction has no effect on this
 pub struct Collision<'c> {
     ps: Vec<&'c mut PlayerState>,
 }
