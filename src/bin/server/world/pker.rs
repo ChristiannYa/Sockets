@@ -186,11 +186,6 @@ impl<'w> WorldPacker<'w> {
 }
 
 impl Player {
-    /// @TODO:
-    /// [`FieldName::Vel*`] and [`FieldName::DevSimedSeq`] are only needed by
-    /// the local player, but the snapshot is one buffer broadcast to
-    /// everyone, so every record carries them (+16 bits per player).
-    /// Optimize with per-player snapshots
     fn encode_int_fields(&self) -> [(FieldName, u32); 8] {
         let s = &self.state;
 

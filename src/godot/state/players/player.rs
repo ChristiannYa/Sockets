@@ -22,12 +22,13 @@ pub struct PlayerDev {
 
 pub struct PlayerState {
     pub pose: PoseTrack,
+    pub vel: [f32; 3],
     last_seq: Option<Seq>,
 }
 
 impl PlayerState {
     pub fn new() -> Self {
-        PlayerState { pose: PoseTrack::new(), last_seq: None }
+        PlayerState { pose: PoseTrack::new(), vel: [0.0; 3], last_seq: None }
     }
 
     /// Whether a record with this sequence number should be applied.
@@ -35,7 +36,7 @@ impl PlayerState {
     /// Records without one are always applied. Otherwise the record must be
     /// newer than the last one applied, so late or repeated packets get
     /// dropped.
-    pub fn apply_seq(&mut self, seq: Option<Seq>) -> bool {
+    pub fn should_seq_apply(&mut self, seq: Option<Seq>) -> bool {
         let Some(seq) = seq else {
             return true;
         };

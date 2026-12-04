@@ -1,6 +1,8 @@
-use super::collision::Collision;
 use crate::world::player::PlayersHM;
-use bitp::sim::{PlayerState, Step};
+use bitp::sim::{
+    PlayerState, Step,
+    collision::{Body, resolve},
+};
 
 pub fn tick(hm: &mut PlayersHM) {
     step(hm);
@@ -14,12 +16,26 @@ fn step(hm: &mut PlayersHM) {
     }
 }
 
+/// The **authoritative** collision: after every player has stepped,
+/// overlapping pairs are split.
+/// **Everyone's real position after a collision comes from here**.
+///
+/// Clients only send intents, never positions, so their own collision
+/// prediction has no effect on this
 fn resolve_collisions(hm: &mut PlayersHM) {
     // Sorted by sid, because HashMap iteration order is random
-    let mut states: Vec<(u32, &mut PlayerState)> =
-        hm.iter_mut().map(|(sid, p)| (*sid, &mut p.state)).collect();
+    let mut states: Vec<(u32, &mut PlayerState)> = hm
+        .iter_mut()
+        .map(|(sid, p)| (*sid, &mut p.state))
+        .collect();
     states.sort_unstable_by_key(|(sid, _)| *sid);
 
-    Collision::new(states.into_iter().map(|(_, p_s)| p_s).collect())
-        .resolve();
+    let mut bodies: Vec<Body> =
+        states.iter().map(|(_, p)| Body::from(&**p)).collect();
+    resolve(&mut bodies);
+
+    // Write-back (Body holds its own pos)
+    for ((_, p), b) in states.iter_mut().zip(&bodies) {
+        p.pos = b.pos
+    }
 }

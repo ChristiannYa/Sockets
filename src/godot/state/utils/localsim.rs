@@ -1,5 +1,7 @@
-// @TODO:
-// rename module to localsim
+// @TODO
+//
+// Try to decouple given that there are tons of imports and the main struct
+// LocalSim is getting crowded with properties
 
 mod dbg;
 mod predictor;
@@ -12,8 +14,12 @@ use crate::{
     sim::{
         PlayerIntentSim, PlayerIntentSimEdges, PlayerIntentSimHeld,
         PlayerState, Step,
-        collision::{Body, push_out},
-        consts::world::FLOOR_Y,
+        collision::{Body, resolve},
+        consts::{
+            SS_INTV_S, TICK_DT_F32,
+            player::{RADIUS, SPEED},
+            world::FLOOR_Y,
+        },
     },
     util::now,
 };
@@ -21,6 +27,10 @@ use dbg::LocalSimDbg;
 use godot::prelude::{GodotClass, Vector3, godot_api, godot_print};
 use predictor::{Predictor, pos_err, pos_tolerance};
 use smoothing::Smoother;
+
+/// How far past touching a remote can be and still count as near contact:
+/// both bodies can close in by it before the next snapshot
+const NEAR_MARGIN: f32 = 2.0 * SPEED * SS_INTV_S as f32;
 
 #[derive(GodotClass)]
 #[class(base = RefCounted, no_init)]
@@ -30,8 +40,9 @@ pub struct LocalSim {
     /// [`None`] until [`LocalSim::seed`] is called
     state: Option<PlayerState>,
 
-    /// Other player's newest known positions. for [`push_out`]
-    bodies: Vec<Body>,
+    /// Our copies of the other player's bodies, at the same tick as `state`.
+    /// Pushed by us like on the server, reset on every rebase
+    remotes: Vec<Body>,
 
     /// Counters of the last intent sent, stepped or not. [`None`] for the
     /// first one, which seeds them (see [`PlayerIntentSimEdges::fired`])
@@ -43,7 +54,7 @@ pub struct LocalSim {
     /// The newest server state not yet reconciled against.
     ///
     /// A newer one replaces it, since only the latest matters
-    pending: Option<MyServerState>,
+    pending: Option<(MyServerState, Vec<Body>)>,
 
     /// Hides corrections on screen by easing the drawn position onto the sim
     /// one
@@ -52,6 +63,11 @@ pub struct LocalSim {
 
 #[godot_api]
 impl LocalSim {
+    // @TODO
+    //
+    // - Decouple
+    // - Move the debugging occurring here to the `dbg` module
+    //
     /// Runs one [`Step`] on the intent as the server will see it: `x`, `z`,
     /// and `yaw` are rounded through the wire quantizers, so the client
     /// doesn't predict on values the server never receives.
@@ -85,42 +101,65 @@ impl LocalSim {
             return;
         };
 
-        if let Some(server) = server {
+        if let Some((server, bodies)) = server {
             let predicted = self.predictor.ack(server.simed_seq);
             let err = predicted.map(|p| {
                 pos_err(&p, [server.pose.x, server.pose.y, server.pose.z])
             });
             let ack_step = self.dbg.on_ack(server.simed_seq.0, err);
 
-            if err.is_none_or(|e| e > pos_tolerance()) {
+            let p = &server.pose;
+            let near = Self::near_contact([p.x, p.y, p.z], &bodies);
+            let off = err.is_none_or(|e| e > pos_tolerance());
+            if near || off {
                 let before = state.pos;
                 let vel_before = state.vel;
 
                 Self::rebase(state, &server);
-                self.predictor.replay(state, &self.bodies);
+                self.remotes = bodies;
+                self.predictor.replay(state, &mut self.remotes);
                 self.smoother.correct(before, state.pos);
 
-                let since_last = self.dbg.on_corr();
+                // Horizontal correction
+                let hor_corr =
+                    [state.pos[0] - before[0], state.pos[2] - before[2]];
 
-                // Horizontal correction, and how much of it points along the
-                // motion the client was predicting. Negative: the player was
-                // pulled back
-                let d = [state.pos[0] - before[0], state.pos[2] - before[2]];
-                let along = d[0] * vel_before[0] + d[1] * vel_before[2];
-                godot_print!(
-                    "[{}] corr seq={} err={:?} ack_step={:?} since_last={} \
-                    d=({:+.3}, {:+.3}) along={:+.3} vel=({:+.2}, {:+.2})",
-                    now(),
-                    server.simed_seq.0,
-                    err,
-                    ack_step,
-                    since_last,
-                    d[0],
-                    d[1],
-                    along,
-                    vel_before[0],
-                    vel_before[2]
-                );
+                if !off {
+                    self.dbg.on_near();
+                }
+
+                if off || hor_corr[0].hypot(hor_corr[1]) > pos_tolerance() {
+                    let since_last = self.dbg.on_corr();
+
+                    // How much of hor_corr points along the motion the
+                    // client was predicting.
+                    // Negative: the player was pulled back
+                    let along = hor_corr[0] * vel_before[0]
+                        + hor_corr[1] * vel_before[2];
+
+                    godot_print!(
+                        "[{}] corr seq={} err={:?} ack_step={:?} \
+                        since_last={} d=({:+.3}, {:+.3}) along={:+.3} \
+                        vel=({:+.2}, {:+.2})",
+                        now(),
+                        server.simed_seq.0,
+                        err,
+                        ack_step,
+                        since_last,
+                        hor_corr[0],
+                        hor_corr[1],
+                        along,
+                        vel_before[0],
+                        vel_before[2]
+                    );
+                }
+            } else {
+                // Refresh from the snapshot (tick T), then line them up with
+                // us (T+k)
+                self.remotes = bodies;
+                for _ in 0..self.predictor.len() {
+                    Self::advance(&mut self.remotes);
+                }
             }
         }
 
@@ -135,7 +174,7 @@ impl LocalSim {
 
         Step::new(state, &intent).run();
 
-        Self::resolve_collisions(state, &self.bodies);
+        Self::collide(state, &mut self.remotes);
         self.smoother.decay();
         self.predictor.record(Seq(seq), intent, *state);
 
@@ -179,7 +218,7 @@ impl LocalSim {
         LocalSim {
             dbg: LocalSimDbg::default(),
             state: None,
-            bodies: Vec::new(),
+            remotes: Vec::new(),
             prev_edges: None,
             predictor: Predictor::new(),
             smoother: Smoother::new(),
@@ -187,10 +226,12 @@ impl LocalSim {
         }
     }
 
-    pub fn set_bodies(&mut self, bodies: Vec<Body>) { self.bodies = bodies }
-
-    pub fn push_server_state(&mut self, server: MyServerState) {
-        self.pending = Some(server);
+    pub fn push_my_server_state(
+        &mut self,
+        my_server_state: MyServerState,
+        remotes: Vec<Body>,
+    ) {
+        self.pending = Some((my_server_state, remotes))
     }
 
     /// Overwrites everything the server is authoritative about with its
@@ -210,16 +251,56 @@ impl LocalSim {
         state.is_on_floor = p.y <= FLOOR_Y
     }
 
-    /// Pushes us fully out of the other bodies, which stay put. A
-    /// prediction of the server's collision, so we don't sink into others
-    /// while waiting for its result.
+    // @TODO:
+    //
+    // - Should not mention the overlapping logic, it should not care about
+    //   it because that logic is not written here
+    // - Why document "With us at index 0"? shouldn't it be commented in the
+    //   body?
+    // - It doesn't actually predict the server's collision, right? isn't it
+    //   a wrapper?
+    //
+    /// Predicts the server's collision.
     ///
-    /// If we shove another body, the server moves them, but here they stay
-    /// put until a snapshot shows them moving. Our prediction falls slightly
-    /// behind, and the next snapshot corrects it
-    fn resolve_collisions(state: &mut PlayerState, bodies: &[Body]) {
-        let mut me = Body::from(&*state);
-        push_out(&mut me, bodies);
-        state.pos = me.pos;
+    /// The remotes move by their last known velocity (horizontal only for
+    /// now), then every overlapping pair is split 50/50 like on the server,
+    /// with us at index 0
+    ///
+    fn collide(state: &mut PlayerState, remotes: &mut Vec<Body>) {
+        Self::advance(remotes);
+        remotes.insert(0, Body::from(&*state));
+        resolve(remotes);
+        state.pos = remotes.remove(0).pos; // write-back
+    }
+
+    // @TODO
+    //
+    // Even though we're in this local sim module, this seems more like
+    // regular simulation...maybe add a `advance_x/y` functions in the
+    // main sim module
+    //
+    /// Moves the remotes by their last known velocity, on tick (horizontal
+    /// only)
+    fn advance(remotes: &mut [Body]) {
+        for r in remotes {
+            r.pos[0] += r.vel[0] * TICK_DT_F32;
+            r.pos[2] += r.vel[2] * TICK_DT_F32;
+        }
+    }
+
+    /// Whether any remote is touching `me` or could touch it before the next
+    /// snapshot. Horizontal only: a false positive just costs one replay.
+    ///
+    /// `me` and `remotes` must come from the same server tick
+    fn near_contact(me: [f32; 3], remotes: &[Body]) -> bool {
+        remotes.iter().any(|r| {
+            let dist = (r.pos[0] - me[0]).hypot(r.pos[2] - me[2]);
+
+            // @TODO
+            //
+            // Why hardcode `RADIUS` instead of being dynamic? upper level
+            // functions should be the one to provide const, or any values
+            dist < RADIUS + r.r + NEAR_MARGIN
+        })
     }
 }

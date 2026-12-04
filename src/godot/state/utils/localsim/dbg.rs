@@ -1,10 +1,14 @@
 use crate::sim::consts::SIM_HZ;
 
+// @TODO
+//
+// Document what each value represents, as well as the struct
 #[derive(Default)]
 struct PerSecondSummary {
     ticks: u32,
     acks: u32,
     corrs: u32,
+    nears: u32,
     max_err: f32,
 }
 
@@ -55,9 +59,10 @@ impl LocalSimDbg {
             || self.per_sec_sumry.max_err > 0.05)
             .then(|| {
                 format!(
-                    "acks={} corrs={} max_err={:.3} (tol {:.3})",
+                    "acks={} corrs={} nears={} max_err={:.3} (tol {:.3})",
                     self.per_sec_sumry.acks,
                     self.per_sec_sumry.corrs,
+                    self.per_sec_sumry.nears,
                     self.per_sec_sumry.max_err,
                     tol
                 )
@@ -66,7 +71,11 @@ impl LocalSimDbg {
         self.per_sec_sumry.ticks = 0;
         self.per_sec_sumry.acks = 0;
         self.per_sec_sumry.corrs = 0;
+        self.per_sec_sumry.nears = 0;
         self.per_sec_sumry.max_err = 0.0;
         line
     }
+
+    /// Call once per rebase done only because a remote was newar contact
+    pub fn on_near(&mut self) { self.per_sec_sumry.nears += 1; }
 }

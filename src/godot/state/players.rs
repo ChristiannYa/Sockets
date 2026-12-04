@@ -143,7 +143,7 @@ impl PlayerStates {
             .entry(dev.sid)
             .or_insert_with(PlayerState::new);
 
-        if !player.apply_seq(dev.seq) {}
+        if !player.should_seq_apply(dev.seq) {}
     }
 
     /// Updates each player's pose from a records buffer (layout in
@@ -171,10 +171,19 @@ impl PlayerStates {
                 .or_insert_with(PlayerState::new);
 
             let pose = player.pose.apply(&delta.pose, t_s);
+            let vel = delta.vel.decode();
+
+            // Only when the pose was pushed, so vel and pose.latest()
+            // describe the same server tick
+            if pose.is_some()
+                && let Some((x, y, z)) = vel
+            {
+                player.vel = [x, y, z];
+            }
 
             if Some(dev.sid) == self.my_sid
                 && let (Some(pose), Some(simed_seq), Some(vel)) =
-                    (pose, dev.simed_seq, delta.vel.decode())
+                    (pose, dev.simed_seq, vel)
             {
                 self.my_server_state =
                     Some(MyServerState { simed_seq, vel, pose })
@@ -195,19 +204,32 @@ impl PlayerStates {
     }
 
     /// Every other player's newest known position, as collision bodies
-    pub fn remote_bodies(&self) -> Vec<Body> {
+    pub fn remotes(&self) -> Vec<Body> {
         // We can't tell which player is us until our own sid is known, and
         // colliding with our own snapshot would push us around
         let Some(me) = self.my_sid else {
             return Vec::new();
         };
 
-        self.players
+        let mut remotes: Vec<(u32, Body)> = self
+            .players
             .iter()
             .filter(|(sid, _)| **sid != me)
-            .filter_map(|(_, p)| p.pose.latest())
+            .filter_map(|(sid, p)| Some((*sid, p.pose.latest()?, p.vel)))
             // Snapshots carry no height yet: everyone is standing
-            .map(|s| Body { pos: [s.x, s.y, s.z], h: HEIGHT, r: RADIUS })
-            .collect()
+            .map(|(sid, sn, vel)| {
+                (
+                    sid,
+                    Body {
+                        pos: [sn.x, sn.y, sn.z],
+                        vel,
+                        h: HEIGHT,
+                        r: RADIUS,
+                    },
+                )
+            })
+            .collect();
+        remotes.sort_unstable_by_key(|(sid, _)| *sid);
+        remotes.into_iter().map(|(_, b)| b).collect()
     }
 }

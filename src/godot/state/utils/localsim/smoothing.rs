@@ -1,4 +1,9 @@
-use crate::sim::consts::{TICK_DT_F32, player::SPEED};
+use godot::global::godot_print;
+
+use crate::{
+    sim::consts::{TICK_DT_F32, player::SPEED},
+    util::now,
+};
 
 /// Corrections bigger than this (meters) are snapped instead of smoothed
 const SNAP_DIST: f32 = SPEED * TICK_DT_F32 * 10.0;
@@ -33,6 +38,11 @@ impl Smoother {
         // past SNAP_DIST snap, so a bad connection shows as a teleport rather
         // than a long slide
         if self.ofs[0].hypot(self.ofs[1]) > SNAP_DIST {
+            godot_print!(
+                "[{}] SNAP ofs={:.3}",
+                now(),
+                self.ofs[0].hypot(self.ofs[1])
+            );
             self.ofs = [0.0; 2];
         }
     }

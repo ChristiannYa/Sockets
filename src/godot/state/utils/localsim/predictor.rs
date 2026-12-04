@@ -62,6 +62,14 @@ impl Predictor {
         Predictor { ring: VecDeque::with_capacity(CAP) }
     }
 
+    // @TODO
+    //
+    // "Entries not acked yet", yet it is just the length of the `ring`?
+    //
+    /// Entries not acked yet: how many ticks our prediction is ahead of the
+    /// last acked snapshot
+    pub fn len(&self) -> usize { self.ring.len() }
+
     /// Stores a stepped intent.
     ///
     /// At [`CAP`] the oldest entry is dropped
@@ -109,12 +117,16 @@ impl Predictor {
     /// Each entry's prediction is overwritten with the replayed result.
     /// Later acks compare against these, so leaving the old ones would flag
     /// a disagreement that has just been corrected.
-    pub fn replay(&mut self, state: &mut PlayerState, bodies: &[Body]) {
+    pub fn replay(
+        &mut self,
+        state: &mut PlayerState,
+        remotes: &mut Vec<Body>,
+    ) {
         for en in &mut self.ring {
             // Must step exactly like LocalSim::tick (movement then
             // collisions), or every correction would replay without them
             Step::new(state, &en.intent).run();
-            LocalSim::resolve_collisions(state, bodies);
+            LocalSim::collide(state, remotes);
 
             // If the overwrite did not occur, the next snapshot would be
             // compared against a prediction from before the correction

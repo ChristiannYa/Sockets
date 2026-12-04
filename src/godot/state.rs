@@ -164,19 +164,17 @@ impl UdpState {
     }
 
     /// Updates every player from the snapshot, then hands the local sim what
-    /// it needs from it: our server state to reconcile against, and the
-    /// other player bodies to collide with
+    /// it needs from it
     fn apply_ss(&mut self, records: &[u8], ss_s: f64) {
-        let (my_server_state, bodies) = {
+        let (my_server_state, remotes) = {
             let mut players = self.players.bind_mut();
             players.apply_ss(records, ss_s);
-            (players.take_my_server_state(), players.remote_bodies())
+            (players.take_my_server_state(), players.remotes())
         };
 
         let mut localsim = self.localsim.bind_mut();
-        localsim.set_bodies(bodies);
         if let Some(s) = my_server_state {
-            localsim.push_server_state(s)
+            localsim.push_my_server_state(s, remotes)
         }
     }
 }

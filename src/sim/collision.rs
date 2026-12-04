@@ -21,14 +21,21 @@ const EPS: f32 = 1e-4;
 /// Fits players and round props (trees, posts). Walls and other box shapes
 /// don't fit: they would need their own shape and box-vs-cylinder overlap
 pub struct Body {
+    pub vel: [f32; 3],
+
+    // @TODO
+    //
+    // Only used to move local copies of other players between snapshots.
+    // Check if its needs a relocation
     pub pos: [f32; 3],
+
     pub h: f32,
     pub r: f32,
 }
 
 impl From<&PlayerState> for Body {
     fn from(p: &PlayerState) -> Self {
-        Body { pos: p.pos, h: p.height, r: RADIUS }
+        Body { pos: p.pos, vel: p.vel, h: p.height, r: RADIUS }
     }
 }
 
@@ -87,18 +94,86 @@ pub fn relax(mut pass: impl FnMut() -> bool) {
     }
 }
 
-/// Pushes `body` fully out of every body. The bodies don't move
-pub fn push_out(body: &mut Body, bodies: &[Body]) {
+/// Splits every overlapping pair until nothing moves (at most [`PASSES`]).
+/// Order of `bodies` matters for determinism
+pub fn resolve(bodies: &mut [Body]) {
     relax(|| {
         let mut moved = false;
-        for bod in bodies {
-            if let Some(o) = overlap(body, bod) {
-                // n points from us to the body, so go the other way
-                body.pos[0] -= o.n[0] * o.depth;
-                body.pos[2] -= o.n[1] * o.depth;
-                moved = true;
+        for j in 1..bodies.len() {
+            let (head, tail) = bodies.split_at_mut(j);
+            let b = &mut tail[0];
+            for a in head.iter_mut() {
+                moved |= split(a, b);
             }
         }
         moved
     });
+}
+
+/// Pushes two overlapping bodies apart along the x/z line between them.
+/// Returns whether anything moved
+fn split(a: &mut Body, b: &mut Body) -> bool {
+    let Some(o) = overlap(a, b) else {
+        return false;
+    };
+    let push = o.depth * 0.5;
+    a.pos[0] -= o.n[0] * push;
+    a.pos[2] -= o.n[1] * push;
+    b.pos[0] += o.n[0] * push;
+    b.pos[2] += o.n[1] * push;
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn body(x: f32, z: f32) -> Body { Body::from(&PlayerState::spawn(x, z)) }
+
+    fn dist(a: &Body, b: &Body) -> f32 {
+        (b.pos[0] - a.pos[0]).hypot(b.pos[2] - a.pos[2])
+    }
+
+    #[test]
+    fn overlapping_pair_is_separated_symmetrically() {
+        let mut bs = [body(0.0, 0.0), body(0.4, 0.0)];
+
+        resolve(&mut bs);
+
+        let [a, b] = &bs;
+        assert!((dist(a, b) - 2.0 * RADIUS).abs() < 1e-3);
+        // Midpoint (0.2) is preserved: both moved by the same amount
+        assert!((a.pos[0] + b.pos[0] - 0.4).abs() < 1e-3);
+    }
+
+    #[test]
+    fn non_overlapping_pair_is_untouched() {
+        let mut bs = [body(0.0, 0.0), body(3.0, 0.0)];
+
+        resolve(&mut bs);
+
+        assert_eq!(bs[0].pos, [0.0, 0.0, 0.0]);
+        assert_eq!(bs[1].pos, [3.0, 0.0, 0.0]);
+    }
+
+    #[test]
+    fn exact_overlap_is_deterministic() {
+        let mut bs = [body(0.0, 0.0), body(0.0, 0.0)];
+
+        resolve(&mut bs);
+
+        assert!((bs[0].pos[0] + RADIUS).abs() < 1e-3);
+        assert!((bs[1].pos[0] - RADIUS).abs() < 1e-3);
+    }
+
+    #[test]
+    fn bodies_at_different_heights_dont_collide() {
+        let mut bs = [body(0.0, 0.0), body(0.1, 0.0)];
+        bs[1].pos[1] = 5.0; // well above a's head
+
+        resolve(&mut bs);
+
+        assert_eq!(bs[0].pos[0], 0.0);
+        assert_eq!(bs[1].pos[0], 0.1);
+    }
 }
