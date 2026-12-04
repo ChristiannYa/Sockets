@@ -57,9 +57,17 @@ mod dbg;
 mod players;
 mod utils;
 
-use crate::{bits::PacketSchema, pkt::FIELD_LENGTHS, sim::consts::SS_INTV_S};
+use crate::{
+    bits::PacketSchema,
+    pkt::FIELD_LENGTHS,
+    sim::consts::{SS_INTV_S, player::RADIUS},
+    util::now,
+};
 use dbg::StateDebug;
-use godot::prelude::{Gd, GodotClass, PackedByteArray, godot_api};
+use godot::{
+    global::godot_print,
+    prelude::{Gd, GodotClass, PackedByteArray, godot_api},
+};
 use players::PlayerStates;
 use utils::{Clock, LocalSim};
 
@@ -151,6 +159,31 @@ impl UdpState {
     /// The moment in the past that should be on screen right now
     #[func]
     fn render_t(&self, now_s: f64) -> f64 { now_s - RENDER_DELAY_S }
+
+    #[func]
+    fn dbg_contact(&self, now_t: f64) {
+        let drawn_remotes =
+            self.players.bind().remotes_at(self.render_t(now_t));
+        let localsim = self.localsim.bind();
+        let Some((sim, drawn, copies, k)) = localsim.dbg_contact() else {
+            return;
+        };
+
+        let sim_d = min_dist(sim, &copies);
+        let drawn_d = min_dist(drawn, &drawn_remotes);
+        if sim_d.min(drawn_d) > 2.0 * RADIUS + 0.5 {
+            return;
+        }
+
+        godot_print!(
+            "[{}] contact k={} sim_d={:.3} drawn_d={:.3} (touch {:.3})",
+            now(),
+            k,
+            sim_d,
+            drawn_d,
+            2.0 * RADIUS
+        );
+    }
 }
 
 impl UdpState {
@@ -177,4 +210,12 @@ impl UdpState {
             localsim.push_my_server_state(s, remotes)
         }
     }
+}
+
+/// Horizontal distance from `p` to the closest of `others`, or infinity
+fn min_dist(p: [f32; 3], others: &[[f32; 3]]) -> f32 {
+    others
+        .iter()
+        .map(|o| (o[0] - p[0]).hypot(o[2] - p[2]))
+        .fold(f32::INFINITY, f32::min)
 }

@@ -232,4 +232,17 @@ impl PlayerStates {
         remotes.sort_unstable_by_key(|(sid, _)| *sid);
         remotes.into_iter().map(|(_, b)| b).collect()
     }
+
+    /// Every other player's drawn position at `t` (what `sample` returns)
+    pub fn remotes_at(&self, t: f64) -> Vec<[f32; 3]> {
+        let Some(me) = self.my_sid else {
+            return Vec::new();
+        };
+        self.players
+            .iter()
+            .filter(|(sid, _)| **sid != me)
+            .filter_map(|(_, p)| p.pose.at(t))
+            .map(|s| [s.x, s.y, s.z])
+            .collect()
+    }
 }

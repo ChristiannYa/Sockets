@@ -303,4 +303,16 @@ impl LocalSim {
             dist < RADIUS + r.r + NEAR_MARGIN
         })
     }
+
+    pub fn dbg_contact(
+        &self,
+    ) -> Option<([f32; 3], [f32; 3], Vec<[f32; 3]>, usize)> {
+        let s = self.state.as_ref()?;
+        Some((
+            s.pos,
+            self.smoother.apply(s.pos),
+            self.remotes.iter().map(|r| r.pos).collect(),
+            self.predictor.len(),
+        ))
+    }
 }
