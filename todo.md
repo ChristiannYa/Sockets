@@ -1,5 +1,7 @@
 # Main
 
+1. ( ) **REMOVE THIS FILE AND ADD IT TO THE CODE, REPSECTIVELY**
+
 1. ( ) **Intermediate tick positions in snapshots.**
    Remote players are interpolated over 50 ms straight segments (20 Hz), so
    quick direction changes look floaty compared to the predicted local player.
@@ -16,7 +18,7 @@
 
 # For later
 
-1. ( ) **Harden BitReader::read.**
+1. ( ) **Harden `BitReader::read`.**
    A malformed or truncated packet can still crash the server thread, which
    only matters if anything other than your own clients can reach it.
 

@@ -38,6 +38,10 @@ impl<'a> Step<'a> {
         self.p.pos[2] += self.p.vel[2] * TICK_DT_F32;
     }
 
+    // @TODO
+    //
+    // When terrain replaces the flat floor, the local sim's `advance` fn
+    // needs the same change
     fn temp_floor(&mut self) {
         if self.p.pos[1] <= FLOOR_Y {
             self.p.pos[1] = FLOOR_Y;

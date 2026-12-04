@@ -92,12 +92,12 @@ impl PlayerStates {
     }
 
     #[func]
-    fn sample(&mut self, sid: i64, t_s: f64) -> PackedFloat32Array {
-        self.dbg.frzw.on_sample(t_s);
+    fn sample(&mut self, sid: i64, t: f64) -> PackedFloat32Array {
+        self.dbg.frzw.on_sample(t);
         pose_to_array(
             u32::try_from(sid)
                 .ok()
-                .and_then(|sid| self.players.get(&sid)?.pose.at(t_s)),
+                .and_then(|sid| self.sample_pose(sid, t)),
         )
     }
 
@@ -203,12 +203,17 @@ impl PlayerStates {
         self.my_server_state.take()
     }
 
-    /// Every other player's newest known position, as collision bodies
-    pub fn remotes(&self) -> Vec<Body> {
+    // @TODO
+    //
+    // Why not return Vec<(u32, Body)>
+    //
+    /// Every other player's newest known [`Body`], sorted by sid, with their
+    /// sids in the same order
+    pub fn remotes(&self) -> (Vec<u32>, Vec<Body>) {
         // We can't tell which player is us until our own sid is known, and
         // colliding with our own snapshot would push us around
         let Some(me) = self.my_sid else {
-            return Vec::new();
+            return (Vec::new(), Vec::new());
         };
 
         let mut remotes: Vec<(u32, Body)> = self
@@ -230,19 +235,26 @@ impl PlayerStates {
             })
             .collect();
         remotes.sort_unstable_by_key(|(sid, _)| *sid);
-        remotes.into_iter().map(|(_, b)| b).collect()
+        remotes.into_iter().unzip()
     }
 
-    /// Every other player's drawn position at `t` (what `sample` returns)
-    pub fn remotes_at(&self, t: f64) -> Vec<[f32; 3]> {
+    /// Every other player's interpolated position at `t`, with its sid
+    pub fn remotes_at(&self, t: f64) -> Vec<(u32, [f32; 3])> {
         let Some(me) = self.my_sid else {
             return Vec::new();
         };
         self.players
             .iter()
             .filter(|(sid, _)| **sid != me)
-            .filter_map(|(_, p)| p.pose.at(t))
-            .map(|s| [s.x, s.y, s.z])
+            .filter_map(|(sid, p)| Some((*sid, p.pose.at(t)?)))
+            .map(|(sid, s)| (sid, [s.x, s.y, s.z]))
             .collect()
+    }
+
+    /// [`PoseSample`] of `sid` at `t` from the snapshots (interpolated), as
+    /// [`Self::sample`] draws it
+    pub fn sample_pose(&mut self, sid: u32, t: f64) -> Option<PoseSample> {
+        self.dbg.frzw.on_sample(t);
+        self.players.get(&sid)?.pose.at(t)
     }
 }

@@ -7,6 +7,8 @@ mod dbg;
 mod predictor;
 mod smoothing;
 
+use std::collections::HashMap;
+
 use super::super::players::MyServerState;
 use crate::{
     pkt::Seq,
@@ -17,7 +19,7 @@ use crate::{
         collision::{Body, resolve},
         consts::{
             SS_INTV_S, TICK_DT_F32,
-            player::{RADIUS, SPEED},
+            player::{GRAVITY, RADIUS, SPEED},
             world::FLOOR_Y,
         },
     },
@@ -32,6 +34,14 @@ use smoothing::Smoother;
 /// both bodies can close in by it before the next snapshot
 const NEAR_MARGIN: f32 = 2.0 * SPEED * SS_INTV_S as f32;
 
+/// How many ticks the drawing takes to switch to a remote between its
+/// interpolated position and its copy, when contact starts or ends
+const BLEND_TICKS: f32 = 10.0;
+
+// @TODO
+//
+// Shouldn't we do Vec<(u32, Body, Smoother)> instead of three different
+// remote properties?
 #[derive(GodotClass)]
 #[class(base = RefCounted, no_init)]
 pub struct LocalSim {
@@ -44,17 +54,29 @@ pub struct LocalSim {
     /// Pushed by us like on the server, reset on every rebase
     remotes: Vec<Body>,
 
-    /// Counters of the last intent sent, stepped or not. [`None`] for the
-    /// first one, which seeds them (see [`PlayerIntentSimEdges::fired`])
+    /// Session id of each copy in `remotes`, same order.
+    /// Always replaced together with `remotes`
+    remote_sids: Vec<u32>,
+
+    /// One [`Smoother`] copy, by sid.
+    remote_smoothers: HashMap<u32, Smoother>,
+
+    /// How much each remote is drawn from its copy instead of its
+    /// interpolated snapshot, by sid.
+    /// 0: interpolated; 1: copy
+    remote_blends: HashMap<u32, f32>,
+
+    /// Counters of the last intent sent, stepped or not.
+    /// [`None`] for the first one, which seeds them
+    /// (see [`PlayerIntentSimEdges::fired`])
     prev_edges: Option<PlayerIntentSimEdges<u8>>,
 
     /// What was predicted per sent intent, for reconciling against snapshots
     predictor: Predictor,
 
     /// The newest server state not yet reconciled against.
-    ///
     /// A newer one replaces it, since only the latest matters
-    pending: Option<(MyServerState, Vec<Body>)>,
+    pending: Option<(MyServerState, Vec<u32>, Vec<Body>)>,
 
     /// Hides corrections on screen by easing the drawn position onto the sim
     /// one
@@ -95,34 +117,51 @@ impl LocalSim {
         // Taking it before the seeded check means that a snapshot that
         // arrives before the seed is dropped instead of being held and
         // reconciled later against an empty ring.
-        let server = self.pending.take();
+        let pending_state = self.pending.take();
 
         let Some(state) = self.state.as_mut() else {
             return;
         };
 
-        if let Some((server, bodies)) = server {
+        if let Some((server, remote_sids, remote_bodies)) = pending_state {
             let predicted = self.predictor.ack(server.simed_seq);
             let err = predicted.map(|p| {
                 pos_err(&p, [server.pose.x, server.pose.y, server.pose.z])
             });
             let ack_step = self.dbg.on_ack(server.simed_seq.0, err);
 
+            // Before copies are replaced, remember where each old copy was
+            let bef_remote_pos: HashMap<u32, [f32; 3]> = self
+                .remote_sids
+                .iter()
+                .copied()
+                .zip(self.remotes.iter().map(|r| r.pos))
+                .collect();
+
+            // Same snapshot as `pending_state`: replaced together so sids
+            // stay in step
+            self.remotes = remote_bodies;
+            self.remote_sids = remote_sids;
+
             let p = &server.pose;
-            let near = Self::near_contact([p.x, p.y, p.z], &bodies);
+            let near = Self::is_anybody_near([p.x, p.y, p.z], &self.remotes);
             let off = err.is_none_or(|e| e > pos_tolerance());
             if near || off {
-                let before = state.pos;
-                let vel_before = state.vel;
+                let state_bef = state.pos;
+                let vel_bef = state.vel;
 
+                // @TODO
+                //
+                // Maybe this block could go in its own `correct` function
                 Self::rebase(state, &server);
-                self.remotes = bodies;
                 self.predictor.replay(state, &mut self.remotes);
-                self.smoother.correct(before, state.pos);
+                if let Some(o) = self.smoother.correct(state_bef, state.pos) {
+                    godot_print!("[{}] SNAP ofs={:.3}", now(), o);
+                }
 
                 // Horizontal correction
                 let hor_corr =
-                    [state.pos[0] - before[0], state.pos[2] - before[2]];
+                    [state.pos[0] - state_bef[0], state.pos[2] - state_bef[2]];
 
                 if !off {
                     self.dbg.on_near();
@@ -134,8 +173,8 @@ impl LocalSim {
                     // How much of hor_corr points along the motion the
                     // client was predicting.
                     // Negative: the player was pulled back
-                    let along = hor_corr[0] * vel_before[0]
-                        + hor_corr[1] * vel_before[2];
+                    let along =
+                        hor_corr[0] * vel_bef[0] + hor_corr[1] * vel_bef[2];
 
                     godot_print!(
                         "[{}] corr seq={} err={:?} ack_step={:?} \
@@ -149,18 +188,27 @@ impl LocalSim {
                         hor_corr[0],
                         hor_corr[1],
                         along,
-                        vel_before[0],
-                        vel_before[2]
+                        vel_bef[0],
+                        vel_bef[2]
                     );
                 }
             } else {
-                // Refresh from the snapshot (tick T), then line them up with
-                // us (T+k)
-                self.remotes = bodies;
+                // @TODO
+                //
+                // Else what?
                 for _ in 0..self.predictor.len() {
                     Self::advance(&mut self.remotes);
                 }
             }
+
+            // The new copies have been moved up to our tick by then, so the
+            // jump compares two positions at the same tick
+            Self::smooth_remotes(
+                &mut self.remote_smoothers,
+                &self.remote_sids,
+                &self.remotes,
+                bef_remote_pos,
+            );
         }
 
         let intent = PlayerIntentSim {
@@ -175,7 +223,21 @@ impl LocalSim {
         Step::new(state, &intent).run();
 
         Self::collide(state, &mut self.remotes);
+
+        // At this point, the local player's position and the copies should
+        // be at the same tick
+
+        Self::update_blends(
+            &mut self.remote_blends,
+            state.pos,
+            &self.remote_sids,
+            &self.remotes,
+        );
+
         self.smoother.decay();
+        for s in self.remote_smoothers.values_mut() {
+            s.decay();
+        }
         self.predictor.record(Seq(seq), intent, *state);
 
         if let Some(line) = self.dbg.on_tick(pos_tolerance()) {
@@ -219,6 +281,9 @@ impl LocalSim {
             dbg: LocalSimDbg::default(),
             state: None,
             remotes: Vec::new(),
+            remote_sids: Vec::new(),
+            remote_smoothers: HashMap::new(),
+            remote_blends: HashMap::new(),
             prev_edges: None,
             predictor: Predictor::new(),
             smoother: Smoother::new(),
@@ -226,12 +291,34 @@ impl LocalSim {
         }
     }
 
+    /// Whether any [`Body`] is touching `me` or could touch it before the
+    /// next snapshot.
+    /// _Horizontal only_
+    fn is_anybody_near(me: [f32; 3], bodies: &[Body]) -> bool {
+        bodies.iter().any(|r| Self::is_body_near(me, r))
+    }
+
+    /// Whether `b` is touching `me` or could touch it before the next
+    /// snapshot.
+    /// _Horizontal only_
+    fn is_body_near(me: [f32; 3], b: &Body) -> bool {
+        let dist = (b.pos[0] - me[0]).hypot(b.pos[2] - me[2]);
+
+        // @TODO
+        //
+        // - Why hardcode `RADIUS` instead of being dynamic? upper level
+        //   functions should be the one to provide const, or any values
+        // - Shouldn't it be a method from Body?
+        dist < RADIUS + b.r + NEAR_MARGIN
+    }
+
     pub fn push_my_server_state(
         &mut self,
         my_server_state: MyServerState,
+        remote_sids: Vec<u32>,
         remotes: Vec<Body>,
     ) {
-        self.pending = Some((my_server_state, remotes))
+        self.pending = Some((my_server_state, remote_sids, remotes))
     }
 
     /// Overwrites everything the server is authoritative about with its
@@ -251,7 +338,7 @@ impl LocalSim {
         state.is_on_floor = p.y <= FLOOR_Y
     }
 
-    // @TODO:
+    // @TODO
     //
     // - Should not mention the overlapping logic, it should not care about
     //   it because that logic is not written here
@@ -262,9 +349,9 @@ impl LocalSim {
     //
     /// Predicts the server's collision.
     ///
-    /// The remotes move by their last known velocity (horizontal only for
-    /// now), then every overlapping pair is split 50/50 like on the server,
-    /// with us at index 0
+    /// The remotes move by their last known velocity (with gravity, see
+    /// [`Self::advance`]), then every overlapping pair is split 50/50 like
+    /// on the server, with us at index 0
     ///
     fn collide(state: &mut PlayerState, remotes: &mut Vec<Body>) {
         Self::advance(remotes);
@@ -279,29 +366,75 @@ impl LocalSim {
     // regular simulation...maybe add a `advance_x/y` functions in the
     // main sim module
     //
-    /// Moves the remotes by their last known velocity, on tick (horizontal
-    /// only)
+    /// Moves the remotes one tick: by their last known velocity, with
+    /// gravity and the floor applied the same way and in the same order as
+    /// [`Step::run`]. Remotes have no intents on the client, so they never
+    /// jump here: a jump shows up with the next snapshot's velocity
     fn advance(remotes: &mut [Body]) {
         for r in remotes {
+            r.vel[1] -= GRAVITY * TICK_DT_F32;
+
             r.pos[0] += r.vel[0] * TICK_DT_F32;
+            r.pos[1] += r.vel[1] * TICK_DT_F32;
             r.pos[2] += r.vel[2] * TICK_DT_F32;
+
+            // Same as `Step::temp_floor`: valid as long as the floor is a
+            // flat plane
+            if r.pos[1] <= FLOOR_Y {
+                r.pos[1] = FLOOR_Y;
+                r.vel[1] = 0.0;
+            }
         }
     }
 
-    /// Whether any remote is touching `me` or could touch it before the next
-    /// snapshot. Horizontal only: a false positive just costs one replay.
-    ///
-    /// `me` and `remotes` must come from the same server tick
-    fn near_contact(me: [f32; 3], remotes: &[Body]) -> bool {
-        remotes.iter().any(|r| {
-            let dist = (r.pos[0] - me[0]).hypot(r.pos[2] - me[2]);
+    /// Feeds eah copy's jump, from its old position (`before`, by sid) to
+    /// its new one, into that remote's smoother.
+    /// A remote with no old copy starts at no offset.
+    /// Smoothers of remotes that left are dropped
+    fn smooth_remotes(
+        smoothers: &mut HashMap<u32, Smoother>,
+        sids: &[u32],
+        remotes: &[Body],
+        before: HashMap<u32, [f32; 3]>,
+    ) {
+        let mut old = std::mem::take(smoothers);
+        for (sid, r) in sids.iter().zip(remotes) {
+            let mut sm = old.remove(sid).unwrap_or_else(Smoother::new);
+            if let Some(b) = before.get(sid) {
+                sm.correct(*b, r.pos);
+            }
+            smoothers.insert(*sid, sm);
+        }
+    }
 
-            // @TODO
-            //
-            // Why hardcode `RADIUS` instead of being dynamic? upper level
-            // functions should be the one to provide const, or any values
-            dist < RADIUS + r.r + NEAR_MARGIN
-        })
+    /// Moves each remote's blend one tick toward 1 while its copy is near
+    /// (in the present), else toward 0, interpolated (in the past)
+    /// A remote with no blend yet starts at 0.
+    /// Blends of remotes that left are dropped
+    fn update_blends(
+        blends: &mut HashMap<u32, f32>,
+        me: [f32; 3],
+        sids: &[u32],
+        remotes: &[Body],
+    ) {
+        blends.retain(|sid, _| sids.contains(sid));
+        for (sid, r) in sids.iter().zip(remotes) {
+            let w = blends.entry(*sid).or_insert(0.0);
+            let dir = if Self::is_body_near(me, r) { 1.0 } else { -1.0 };
+            *w = (*w + dir / BLEND_TICKS).clamp(0.0, 1.0);
+        }
+    }
+
+    /// Where to draw remote `sid` from its copy, and how much blend.
+    /// [`None`] when it has no copy, or its blend is 0
+    pub fn remote_drawn(&self, sid: u32) -> Option<([f32; 3], f32)> {
+        let w = *self.remote_blends.get(&sid)?;
+        if w == 0.0 {
+            return None;
+        }
+        let pos = self.remote_sids.iter().position(|s| *s == sid)?;
+        let sm = self.remote_smoothers.get(&sid)?;
+        Some((sm.apply(self.remotes[pos].pos), w))
     }
 
     pub fn dbg_contact(

@@ -1,9 +1,4 @@
-use godot::global::godot_print;
-
-use crate::{
-    sim::consts::{TICK_DT_F32, player::SPEED},
-    util::now,
-};
+use crate::sim::consts::{TICK_DT_F32, player::SPEED};
 
 /// Corrections bigger than this (meters) are snapped instead of smoothed
 const SNAP_DIST: f32 = SPEED * TICK_DT_F32 * 10.0;
@@ -27,26 +22,32 @@ impl Smoother {
     pub fn new() -> Smoother { Smoother { ofs: [0.0; 2] } }
 
     /// Takes in the jump of one correction.
-    ///
-    /// It adds to whatever offset is left from earlier corrections, so two
-    /// corrections close together don't throw away the first one's smoothing
-    pub fn correct(&mut self, before: [f32; 3], after: [f32; 3]) {
+    /// Returns the offset that was dropped when it snapped, [`None`]
+    /// otherwise
+    pub fn correct(
+        &mut self,
+        before: [f32; 3],
+        after: [f32; 3],
+    ) -> Option<f32> {
         self.ofs[0] += before[0] - after[0];
         self.ofs[1] += before[2] - after[2];
+
+        let ofs = self.ofs[0].hypot(self.ofs[1]);
 
         // Checked on the total, not this one jump: corrections that pile up
         // past SNAP_DIST snap, so a bad connection shows as a teleport rather
         // than a long slide
-        if self.ofs[0].hypot(self.ofs[1]) > SNAP_DIST {
-            godot_print!(
-                "[{}] SNAP ofs={:.3}",
-                now(),
-                self.ofs[0].hypot(self.ofs[1])
-            );
+        if ofs > SNAP_DIST {
             self.ofs = [0.0; 2];
+            return Some(ofs);
         }
+
+        None
     }
 
+    // @TODO
+    //
+    // Document its purpose
     /// Once per tick
     pub fn decay(&mut self) {
         self.ofs = self.ofs.map(|o| o * DECAY);

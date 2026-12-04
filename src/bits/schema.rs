@@ -33,10 +33,12 @@ impl PacketSchema {
 
     pub fn mask_len(&self) -> usize { self.fields.len().div_ceil(8) }
 
-    /// @TODO: Handle the case where it does not protect when a client sends
-    /// ```
-    /// [0b00000100, 0b00000000] // mask only, payload is empty
-    /// ```
+    // @TODO
+    //
+    // Handle the case where it does not protect when a client sends
+    // ```
+    // [0b00000100, 0b00000000] // mask only, payload is empty
+    // ```
     pub fn mask_fits(&self, buf: &[u8]) -> bool {
         buf.len() >= self.mask_len()
     }
