@@ -1,9 +1,10 @@
 use bitp::{flog::FileLog, util::now};
 use std::{fmt::Arguments, path::Path, sync::LazyLock};
 
-/// In `.logs/` next to this crate's folder, on the machine the server was
+/// In `.logs/udp/` next to this crate's folder, on the machine the server was
 /// built on (the server's own machine)
-const PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../.logs/server.log");
+const PATH: &str =
+    concat!(env!("CARGO_MANIFEST_DIR"), "/../.logs/udp/server.log");
 
 /// Opened (and emptied) on first use, or by [`open`]
 static FILE: LazyLock<FileLog> =
