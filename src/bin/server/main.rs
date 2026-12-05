@@ -4,6 +4,7 @@ mod manager;
 mod net;
 mod rel;
 mod session;
+mod slog;
 mod world;
 
 use crate::{
@@ -12,17 +13,18 @@ use crate::{
     net::Net,
     rel::{dedup::AddrsSeenPacketIds, retx::PendingPackets},
     session::Session,
+    slog::slog,
     world::World,
 };
-use bitp::logt;
-use std::time::Instant;
-use std::{env, process};
+use std::{env, process, time::Instant};
 
 fn main() {
     let conf = Conf::build(env::args()).unwrap_or_else(|err| {
         eprintln!("Problem parsing arguments: {err}");
         process::exit(1);
     });
+
+    slog::open();
 
     let net = Net::build(&conf.addr);
     let evs_rx = events::spawn(net.try_clone_skt());
@@ -53,7 +55,7 @@ fn main() {
 
         let handle_t = started.elapsed();
         if queue_delay.as_millis() >= 2 || handle_t.as_millis() >= 2 {
-            logt!(
+            slog!(
                 "slow {} ev: queue_delay={:?} handle_t={:?}",
                 ev_name,
                 queue_delay,

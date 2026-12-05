@@ -1,4 +1,5 @@
-use bitp::{logt, sim::consts::SIM_HZ};
+use crate::slog::slog;
+use bitp::sim::consts::SIM_HZ;
 use std::{
     net::{SocketAddr, UdpSocket},
     sync::mpsc::{self, Receiver},
@@ -74,7 +75,7 @@ pub fn spawn(skt: UdpSocket) -> Receiver<(Instant, Event)> {
 
             let late = Instant::now().saturating_duration_since(next);
             if late.as_millis() >= 2 {
-                logt!("tick thread late by {late:?}");
+                slog!("tick thread late by {late:?}");
             }
 
             if tx_tick.send((Instant::now(), Event::SimTick)).is_err() {

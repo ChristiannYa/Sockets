@@ -4,17 +4,6 @@ pub fn now() -> DelayedFormat<StrftimeItems<'static>> {
     chrono::Local::now().format("%H:%M:%S%.3f")
 }
 
-#[macro_export]
-macro_rules! logt {
-    ($($arg:tt)*) => {
-        println!(
-            "[{}] {}",
-            $crate::util::now(),
-            format_args!($($arg)*)
-        )
-    };
-}
-
 /// Returns a uniformly random `(x, z)` point inside a disk of radius `rad`
 /// centered at the origin of the XZ plane.
 pub fn rand_disk_pt_xz(rad: f32) -> (f32, f32) {

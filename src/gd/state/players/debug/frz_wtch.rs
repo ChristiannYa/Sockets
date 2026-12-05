@@ -2,7 +2,7 @@
 //! here changes what the game sees.
 
 use super::GAP_WARN_S;
-use crate::{logt, sim::consts::SS_INTV_S};
+use crate::{gd::plog::plog, sim::consts::SS_INTV_S};
 use std::time::Instant;
 
 /// How far the render time must be past the newest snapshot to count as a
@@ -46,14 +46,14 @@ impl FreezeWatch {
         match (self.frozen_since_s, past_s > FREEZE_MIN_S) {
             (None, true) => {
                 self.frozen_since_s = Some(t_s);
-                logt!(
+                plog!(
                     "FREEZE: render {:.0}ms past the newest",
                     past_s * 1000.0
                 );
             }
             (Some(since), false) => {
                 self.frozen_since_s = None;
-                logt!("UNFROZEN: after {:.0}ms", (t_s - since) * 1000.0);
+                plog!("UNFROZEN: after {:.0}ms", (t_s - since) * 1000.0);
             }
             _ => {}
         }
@@ -76,7 +76,7 @@ impl FreezeWatch {
 
         if since_ss_s > GAP_WARN_S && !self.stall_logged {
             self.stall_logged = true;
-            logt!(
+            plog!(
                 "STALL: no ss for {:.0}ms and counting (last frame took {:.0}ms)",
                 since_ss_s * 1000.0,
                 frame_gap_s.unwrap_or(0.0) * 1000.0

@@ -59,16 +59,13 @@ mod utils;
 
 use crate::{
     bits::PacketSchema,
+    gd::plog::plog,
     pkt::FIELD_LENGTHS,
     sim::consts::{SS_INTV_S, player::RADIUS},
-    util::now,
 };
 use dbg::StateDebug;
-use godot::{
-    global::godot_print,
-    prelude::{
-        Gd, GodotClass, PackedByteArray, PackedFloat32Array, godot_api,
-    },
+use godot::prelude::{
+    Gd, GodotClass, PackedByteArray, PackedFloat32Array, godot_api,
 };
 use players::PlayerStates;
 use utils::{Clock, LocalSim};
@@ -206,9 +203,8 @@ impl UdpState {
             return;
         }
 
-        godot_print!(
-            "[{}] contact k={} sim_d={:.3} drawn_d={:.3} (touch {:.3})",
-            now(),
+        plog!(
+            "contact k={} sim_d={:.3} drawn_d={:.3} (touch {:.3})",
             k,
             sim_d,
             drawn_d,

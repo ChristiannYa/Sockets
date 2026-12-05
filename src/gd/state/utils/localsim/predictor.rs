@@ -13,6 +13,15 @@ use std::collections::VecDeque;
 /// compare against an ack older than the oldest entry flips
 const CAP: usize = 64;
 
+// @TODO
+//
+// Walking straight at a constant velocity still corrects every 3-9 ticks,
+// cycling through the same 3 small jumps (~8 cm) with err 0.075-0.888, just
+// over this tolerance (see .bugs/local_snap_on_shove/fix.md, "Open issues").
+// A repeating pattern looks like rounding, which this is meant to absorb:
+// find why the error goes past the half-diagonal
+//
+//
 /// Largest position error (meters) that quantization alone can explain.
 ///
 /// The server's position arrives rounded to the wire grid while the client
