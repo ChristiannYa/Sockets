@@ -1,5 +1,5 @@
 use super::GAP_WARN_S;
-use crate::gd::plog::plog;
+use crate::gd::clog::clog;
 
 #[derive(Default)]
 pub struct StateSnapshotWatch {
@@ -19,7 +19,7 @@ impl StateSnapshotWatch {
             let arrival_gap = arrival_s - prev_s;
             if arrival_gap > GAP_WARN_S {
                 let ss_gap = ss_s - prev_ss;
-                plog!(
+                clog!(
                     "ss gap: nothing arrived for {:.0}ms (server time between: {:.0}ms)",
                     arrival_gap * 1000.0,
                     ss_gap * 1000.0

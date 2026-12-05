@@ -59,7 +59,7 @@ mod utils;
 
 use crate::{
     bits::PacketSchema,
-    gd::plog::plog,
+    gd::clog::clog,
     pkt::FIELD_LENGTHS,
     sim::consts::{SS_INTV_S, player::RADIUS},
 };
@@ -203,7 +203,7 @@ impl UdpState {
             return;
         }
 
-        plog!(
+        clog!(
             "contact k={} sim_d={:.3} drawn_d={:.3} (touch {:.3})",
             k,
             sim_d,

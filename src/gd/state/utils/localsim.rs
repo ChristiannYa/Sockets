@@ -11,7 +11,7 @@ use std::collections::HashMap;
 
 use super::super::players::MyServerState;
 use crate::{
-    gd::plog::plog,
+    gd::clog::clog,
     pkt::Seq,
     qua::player::intent as pqua,
     sim::{
@@ -156,7 +156,7 @@ impl LocalSim {
                 Self::rebase(state, &server);
                 self.predictor.replay(state, &mut self.remotes);
                 if let Some(o) = self.smoother.correct(state_bef, state.pos) {
-                    plog!("SNAP ofs={:.3}", o);
+                    clog!("SNAP ofs={:.3}", o);
                 }
 
                 // Horizontal correction
@@ -176,7 +176,7 @@ impl LocalSim {
                     let along =
                         hor_corr[0] * vel_bef[0] + hor_corr[1] * vel_bef[2];
 
-                    plog!(
+                    clog!(
                         "corr seq={} err={:?} ack_step={:?} \
                         since_last={} d=({:+.3}, {:+.3}) along={:+.3} \
                         vel=({:+.2}, {:+.2})",
@@ -240,7 +240,7 @@ impl LocalSim {
         self.predictor.record(Seq(seq), intent, *state);
 
         if let Some(line) = self.dbg.on_tick(pos_tolerance()) {
-            plog!("1s: {}", line);
+            clog!("1s: {}", line);
         }
     }
 
@@ -403,7 +403,7 @@ impl LocalSim {
                 let jump = (r.pos[0] - b[0]).hypot(r.pos[2] - b[2]);
                 let snapped = sm.correct(*b, r.pos);
                 if jump > 0.3 || snapped.is_some() {
-                    plog!(
+                    clog!(
                         "RCORR sid={} jump={:.3} snapped={:?}",
                         sid,
                         jump,
@@ -433,9 +433,9 @@ impl LocalSim {
             let old_w = *w;
             *w = (*w + dir / BLEND_TICKS).clamp(0.0, 1.0);
             if old_w == 0.0 && *w > 0.0 {
-                plog!("BLEND sid={} in", sid);
+                clog!("BLEND sid={} in", sid);
             } else if old_w == 1.0 && *w < 1.0 {
-                plog!("BLEND sid={} out", sid);
+                clog!("BLEND sid={} out", sid);
             }
         }
     }

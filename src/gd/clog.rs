@@ -2,7 +2,7 @@ use crate::{flog::FileLog, util::now};
 use godot::{global::godot_print, prelude::*};
 use std::{fmt::Arguments, path::PathBuf, sync::LazyLock};
 
-const ENV_VAR: &str = "PLAYER_LOG";
+const ENV_VAR: &str = "CLIENT_LOG";
 
 static FILE: LazyLock<FileLog> = LazyLock::new(|| {
     let path = std::env::var_os(ENV_VAR).map(PathBuf::from);
@@ -15,19 +15,19 @@ pub fn write(args: Arguments) {
     }
 }
 
-macro_rules! plog {
+macro_rules! clog {
     ($($arg:tt)*) => {
-        $crate::gd::plog::write(format_args!($($arg)*))
+        $crate::gd::clog::write(format_args!($($arg)*))
     };
 }
-pub(crate) use plog;
+pub(crate) use clog;
 
 #[derive(GodotClass)]
 #[class(base = RefCounted, no_init)]
-pub struct PlayerLog;
+pub struct ClientLog;
 
 #[godot_api]
-impl PlayerLog {
+impl ClientLog {
     #[func]
     fn line(m: GString) { write(format_args!("{m}")) }
 }
