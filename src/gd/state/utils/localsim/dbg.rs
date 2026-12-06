@@ -21,6 +21,7 @@ pub struct LocalSimDbg {
     ticks_since_corr: u32,
 
     per_sec_sumry: PerSecondSummary,
+    k_sec: KPerSecond,
 }
 
 impl LocalSimDbg {
@@ -76,6 +77,41 @@ impl LocalSimDbg {
         line
     }
 
+    /// Call once per tick, after `record`, with the predictor's length.
+    /// Returns a line every second
+    pub fn on_tick_k(&mut self, k: usize) -> Option<String> {
+        let s = &mut self.k_sec;
+        s.ticks += 1;
+        s.sum += k as u32;
+        s.min = Some(s.min.map_or(k, |m| m.min(k)));
+        s.max = s.max.max(k);
+
+        if s.ticks < SIM_HZ {
+            return None;
+        }
+
+        let line = format!(
+            "k min={} avg={:.1} max={}",
+            s.min.unwrap_or(0),
+            s.sum as f32 / s.ticks as f32,
+            s.max
+        );
+        *s = KPerSecond::default();
+        Some(line)
+    }
+
     /// Call once per rebase done only because a remote was newar contact
     pub fn on_near(&mut self) { self.per_sec_sumry.nears += 1; }
+}
+
+// @TODO
+//
+// Change it to a descriptive name
+/// `k`, unacked predicted ticks, over one second
+#[derive(Default)]
+struct KPerSecond {
+    ticks: u32,
+    sum: u32,
+    min: Option<usize>,
+    max: usize,
 }

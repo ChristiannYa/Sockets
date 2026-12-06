@@ -242,6 +242,10 @@ impl LocalSim {
         if let Some(line) = self.dbg.on_tick(pos_tolerance()) {
             clog!("1s: {}", line);
         }
+
+        if let Some(line) = self.dbg.on_tick_k(self.predictor.len()) {
+            clog!("1s: {}", line);
+        }
     }
 
     /// Starts the sim at the spawn defaults (standing, on the floor, at

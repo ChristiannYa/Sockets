@@ -48,11 +48,14 @@ impl PlayerIntentQueue {
         {
             return; // duplicate or stale
         }
+
         self.latest_seq = Some(seq);
 
         if self.queue.len() >= QUEUE_MAX {
             self.queue.pop_front();
+            self.dbg.on_overflow();
         }
+
         self.queue.push_back((seq, sim));
     }
 
@@ -76,8 +79,11 @@ impl PlayerIntentQueue {
             }
         }
 
+        self.dbg.on_tick_len(self.queue.len());
         self.last_sim
     }
+
+    pub fn dbg_set_sid(&mut self, sid: u32) { self.dbg.sid = sid; }
 }
 
 #[cfg(test)]

@@ -1,10 +1,18 @@
 mod intent_queue;
 
 use super::{player::intent_queue::PlayerIntentQueue, sim};
-use bitp::{pkt::FieldName, qua, sim::PlayerState, util::rand_disk_pt_xz};
+use bitp::{pkt::FieldName, qua, sim::PlayerState};
 use std::collections::HashMap;
 
 pub type PlayersHM = HashMap<u32, Player>;
+
+/// Debug: players spawn in a line along -z, the way the camera faces at yaw
+/// 0, this far apart, in join order
+const DBG_SPAWN_GAP: f32 = 6.0;
+
+/// Debug: sideways shift per sid, so walking forward passes the next player
+/// within the blend range without touching
+const DBG_SPAWN_SIDE: f32 = 1.5;
 
 #[derive(Default)]
 pub struct Players {
@@ -20,7 +28,8 @@ impl Players {
         self.hm.get_mut(&sid)
     }
 
-    pub fn insert_new(&mut self, player: Player, sid: u32) {
+    pub fn insert_new(&mut self, mut player: Player, sid: u32) {
+        player.intent_queue.dbg_set_sid(sid);
         self.hm.insert(sid, player);
     }
 
@@ -42,9 +51,9 @@ impl Player {
 
     /// Returns a new player along with essential spawn information fields
     /// encoded
-    pub fn spawn() -> (Player, [(FieldName, u32); 2]) {
+    pub fn spawn(sid: u32) -> (Player, [(FieldName, u32); 2]) {
         let ((spawn_x, spawn_z), spawn_codec) =
-            (rand_disk_pt_xz(10.0), qua::player::LOC_HOR);
+            (dbg_line_spawn_pt(sid), qua::player::LOC_HOR);
 
         let (enc_x, enc_z) =
             (spawn_codec.encode(spawn_x), spawn_codec.encode(spawn_z));
@@ -57,4 +66,8 @@ impl Player {
 
         (player, fields)
     }
+}
+
+fn dbg_line_spawn_pt(sid: u32) -> (f32, f32) {
+    (sid as f32 * DBG_SPAWN_SIDE, -(sid as f32) * DBG_SPAWN_GAP)
 }
