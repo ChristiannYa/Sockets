@@ -2,6 +2,21 @@ use bitp::sim::consts::SIM_HZ;
 
 /// Intents kept waiting in the queue, on purpose, in reserve for when a
 /// packet arrives late.
+///
+/// Each one adds a tick to how far in the past players see eaech other.
+/// The lesser the more late packets would find the queue empty.
+///
+/// ```text
+/// #10 arriving 1 tick late:
+///
+/// reserve 0:
+///   tick 1: q empty -> dry tick, the server repeats the player's last input
+///   tick 2: #10 and #11 arrive -> pop #10 -> 1 waiting
+///
+/// reserve 2 (#8 and #9 waiting):
+///   tick 1: pop #8 -. 1 waiting (#8)
+///   tick 2: #10 and #11 arrive -> pop #9 -> 2 waiting (#10 and #11)
+/// ```
 pub const INTENT_RESERVE: usize = 2;
 
 /// Ticks in a row the queue may stay above [`INTENT_RESERVE`] before one

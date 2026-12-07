@@ -68,6 +68,7 @@ use godot::prelude::{
     Gd, GodotClass, PackedByteArray, PackedFloat32Array, godot_api,
 };
 use players::PlayerStates;
+use tap::Pipe;
 use utils::{Clock, LocalSim};
 
 /// `[PacketKind::Ss, tick_lo, tick_hi]`, followed by the records
@@ -159,25 +160,19 @@ impl UdpState {
     #[func]
     fn render_t(&self, now_s: f64) -> f64 { now_s - RENDER_DELAY_S }
 
-    /// Pose to draw remote `sid` at `t`.
-    /// Interpolated, moved toward its copy by its blend.
-    /// Yaw stays interpolated
+    /// Pose to draw remote `sid` at `t`
     #[func]
     fn remote_pose(&mut self, sid: i64, t: f64) -> PackedFloat32Array {
         let Ok(sid) = u32::try_from(sid) else {
             return PackedFloat32Array::new();
         };
 
-        let t = self.render_t(t);
-        let Some(mut pose) = self.players.bind_mut().sample_pose(sid, t)
+        let Some(pose) = self
+            .render_t(t)
+            .pipe(|t| self.players.bind_mut().sample_pose(sid, t))
         else {
             return PackedFloat32Array::new();
         };
-
-        let [x, y, z] = self.toward_copy(sid, [pose.x, pose.y, pose.z]);
-        pose.x = x;
-        pose.y = y;
-        pose.z = z;
 
         PackedFloat32Array::from(&pose.to_array()[..])
     }
@@ -189,7 +184,6 @@ impl UdpState {
             .bind()
             .remotes_at(self.render_t(now_t))
             .into_iter()
-            .map(|(sid, pos)| self.toward_copy(sid, pos))
             .collect();
 
         let localsim = self.localsim.bind();
@@ -226,7 +220,7 @@ impl UdpState {
     /// Updates every player from the snapshot, then hands the local sim what
     /// it needs from it
     fn apply_ss(&mut self, records: &[u8], ss_s: f64) {
-        let (my_server_state, (remote_sids, remotes)) = {
+        let (my_server_state, remotes) = {
             let mut players = self.players.bind_mut();
             players.apply_ss(records, ss_s);
             (players.take_my_server_state(), players.remotes())
@@ -234,25 +228,8 @@ impl UdpState {
 
         let mut localsim = self.localsim.bind_mut();
         if let Some(s) = my_server_state {
-            localsim.push_my_server_state(s, remote_sids, remotes)
+            localsim.push_my_server_state(s, remotes)
         }
-    }
-
-    // @TODO
-    //
-    // Misleading: it desn't actually move
-    //
-    /// Moves remote `sid`'s interpolated position toward its copy, by its
-    /// blend
-    fn toward_copy(&self, sid: u32, pos: [f32; 3]) -> [f32; 3] {
-        let Some((r, w)) = self.localsim.bind().remote_drawn(sid) else {
-            return pos;
-        };
-        [
-            pos[0] + (r[0] - pos[0]) * w,
-            pos[1] + (r[1] - pos[1]) * w,
-            pos[2] + (r[2] - pos[2]) * w,
-        ]
     }
 }
 

@@ -7,8 +7,6 @@ mod dbg;
 mod predictor;
 mod smoothing;
 
-use std::collections::HashMap;
-
 use super::super::players::MyServerState;
 use crate::{
     gd::clog::clog,
@@ -34,10 +32,6 @@ use smoothing::Smoother;
 /// both bodies can close in by it before the next snapshot
 const NEAR_MARGIN: f32 = 2.0 * SPEED * SS_INTV_S as f32;
 
-/// How many ticks the drawing takes to switch to a remote between its
-/// interpolated position and its copy, when contact starts or ends
-const BLEND_TICKS: f32 = 10.0;
-
 // @TODO
 //
 // Shouldn't we do Vec<(u32, Body, Smoother)> instead of three different
@@ -54,18 +48,6 @@ pub struct LocalSim {
     /// Pushed by us like on the server, reset on every rebase
     remotes: Vec<Body>,
 
-    /// Session id of each copy in `remotes`, same order.
-    /// Always replaced together with `remotes`
-    remote_sids: Vec<u32>,
-
-    /// One [`Smoother`] copy, by sid.
-    remote_smoothers: HashMap<u32, Smoother>,
-
-    /// How much each remote is drawn from its copy instead of its
-    /// interpolated snapshot, by sid.
-    /// 0: interpolated; 1: copy
-    remote_blends: HashMap<u32, f32>,
-
     /// Counters of the last intent sent, stepped or not.
     /// [`None`] for the first one, which seeds them
     /// (see [`PlayerIntentSimEdges::fired`])
@@ -76,7 +58,7 @@ pub struct LocalSim {
 
     /// The newest server state not yet reconciled against.
     /// A newer one replaces it, since only the latest matters
-    pending: Option<(MyServerState, Vec<u32>, Vec<Body>)>,
+    pending: Option<(MyServerState, Vec<Body>)>,
 
     /// Hides corrections on screen by easing the drawn position onto the sim
     /// one
@@ -123,25 +105,14 @@ impl LocalSim {
             return;
         };
 
-        if let Some((server, remote_sids, remote_bodies)) = pending_state {
+        if let Some((server, remote_bodies)) = pending_state {
             let predicted = self.predictor.ack(server.simed_seq);
             let err = predicted.map(|p| {
                 pos_err(&p, [server.pose.x, server.pose.y, server.pose.z])
             });
             let ack_step = self.dbg.on_ack(server.simed_seq.0, err);
 
-            // Before copies are replaced, remember where each old copy was
-            let bef_remote_pos: HashMap<u32, [f32; 3]> = self
-                .remote_sids
-                .iter()
-                .copied()
-                .zip(self.remotes.iter().map(|r| r.pos))
-                .collect();
-
-            // Same snapshot as `pending_state`: replaced together so sids
-            // stay in step
             self.remotes = remote_bodies;
-            self.remote_sids = remote_sids;
 
             let p = &server.pose;
             let near = Self::is_anybody_near([p.x, p.y, p.z], &self.remotes);
@@ -199,15 +170,6 @@ impl LocalSim {
                     Self::advance(&mut self.remotes);
                 }
             }
-
-            // The new copies have been moved up to our tick by then, so the
-            // jump compares two positions at the same tick
-            Self::smooth_remotes(
-                &mut self.remote_smoothers,
-                &self.remote_sids,
-                &self.remotes,
-                bef_remote_pos,
-            );
         }
 
         let intent = PlayerIntentSim {
@@ -222,21 +184,7 @@ impl LocalSim {
         Step::new(state, &intent).run();
 
         Self::collide(state, &mut self.remotes);
-
-        // At this point, the local player's position and the copies should
-        // be at the same tick
-
-        Self::update_blends(
-            &mut self.remote_blends,
-            state.pos,
-            &self.remote_sids,
-            &self.remotes,
-        );
-
         self.smoother.decay();
-        for s in self.remote_smoothers.values_mut() {
-            s.decay();
-        }
         self.predictor.record(Seq(seq), intent, *state);
 
         if let Some(line) = self.dbg.on_tick(pos_tolerance()) {
@@ -284,9 +232,6 @@ impl LocalSim {
             dbg: LocalSimDbg::default(),
             state: None,
             remotes: Vec::new(),
-            remote_sids: Vec::new(),
-            remote_smoothers: HashMap::new(),
-            remote_blends: HashMap::new(),
             prev_edges: None,
             predictor: Predictor::new(),
             smoother: Smoother::new(),
@@ -318,10 +263,9 @@ impl LocalSim {
     pub fn push_my_server_state(
         &mut self,
         my_server_state: MyServerState,
-        remote_sids: Vec<u32>,
         remotes: Vec<Body>,
     ) {
-        self.pending = Some((my_server_state, remote_sids, remotes))
+        self.pending = Some((my_server_state, remotes))
     }
 
     /// Overwrites everything the server is authoritative about with its
@@ -388,72 +332,6 @@ impl LocalSim {
                 r.vel[1] = 0.0;
             }
         }
-    }
-
-    /// Feeds eah copy's jump, from its old position (`before`, by sid) to
-    /// its new one, into that remote's smoother.
-    /// A remote with no old copy starts at no offset.
-    /// Smoothers of remotes that left are dropped
-    fn smooth_remotes(
-        smoothers: &mut HashMap<u32, Smoother>,
-        sids: &[u32],
-        remotes: &[Body],
-        before: HashMap<u32, [f32; 3]>,
-    ) {
-        let mut old = std::mem::take(smoothers);
-        for (sid, r) in sids.iter().zip(remotes) {
-            let mut sm = old.remove(sid).unwrap_or_else(Smoother::new);
-            if let Some(b) = before.get(sid) {
-                let jump = (r.pos[0] - b[0]).hypot(r.pos[2] - b[2]);
-                let snapped = sm.correct(*b, r.pos);
-                if jump > 0.3 || snapped.is_some() {
-                    clog!(
-                        "RCORR sid={} jump={:.3} snapped={:?}",
-                        sid,
-                        jump,
-                        snapped
-                    )
-                }
-            }
-            smoothers.insert(*sid, sm);
-        }
-    }
-
-    /// Moves each remote's blend one tick toward 1 while its copy is near
-    /// (in the present), else toward 0, interpolated (in the past)
-    /// A remote with no blend yet starts at 0.
-    /// Blends of remotes that left are dropped
-    fn update_blends(
-        blends: &mut HashMap<u32, f32>,
-        me: [f32; 3],
-        sids: &[u32],
-        remotes: &[Body],
-    ) {
-        blends.retain(|sid, _| sids.contains(sid));
-        for (sid, r) in sids.iter().zip(remotes) {
-            let w = blends.entry(*sid).or_insert(0.0);
-            let dir = if Self::is_body_near(me, r) { 1.0 } else { -1.0 };
-
-            let old_w = *w;
-            *w = (*w + dir / BLEND_TICKS).clamp(0.0, 1.0);
-            if old_w == 0.0 && *w > 0.0 {
-                clog!("BLEND sid={} in", sid);
-            } else if old_w == 1.0 && *w < 1.0 {
-                clog!("BLEND sid={} out", sid);
-            }
-        }
-    }
-
-    /// Where to draw remote `sid` from its copy, and how much blend.
-    /// [`None`] when it has no copy, or its blend is 0
-    pub fn remote_drawn(&self, sid: u32) -> Option<([f32; 3], f32)> {
-        let w = *self.remote_blends.get(&sid)?;
-        if w == 0.0 {
-            return None;
-        }
-        let pos = self.remote_sids.iter().position(|s| *s == sid)?;
-        let sm = self.remote_smoothers.get(&sid)?;
-        Some((sm.apply(self.remotes[pos].pos), w))
     }
 
     pub fn dbg_contact(

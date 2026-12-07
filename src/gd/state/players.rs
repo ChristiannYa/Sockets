@@ -203,17 +203,12 @@ impl PlayerStates {
         self.my_server_state.take()
     }
 
-    // @TODO
-    //
-    // Why not return Vec<(u32, Body)>
-    //
-    /// Every other player's newest known [`Body`], sorted by sid, with their
-    /// sids in the same order
-    pub fn remotes(&self) -> (Vec<u32>, Vec<Body>) {
+    /// Every other player's newest known [`Body`], sorted by sid
+    pub fn remotes(&self) -> Vec<Body> {
         // We can't tell which player is us until our own sid is known, and
         // colliding with our own snapshot would push us around
         let Some(me) = self.my_sid else {
-            return (Vec::new(), Vec::new());
+            return Vec::new();
         };
 
         let mut remotes: Vec<(u32, Body)> = self
@@ -235,20 +230,19 @@ impl PlayerStates {
             })
             .collect();
         remotes.sort_unstable_by_key(|(sid, _)| *sid);
-        remotes.into_iter().unzip()
+        remotes.into_iter().map(|(_, b)| b).collect()
     }
 
     /// Every other player's interpolated position at `t`, with its sid
-    pub fn remotes_at(&self, t: f64) -> Vec<(u32, [f32; 3])> {
-        let Some(me) = self.my_sid else {
-            return Vec::new();
-        };
-        self.players
-            .iter()
-            .filter(|(sid, _)| **sid != me)
-            .filter_map(|(sid, p)| Some((*sid, p.pose.at(t)?)))
-            .map(|(sid, s)| (sid, [s.x, s.y, s.z]))
-            .collect()
+    pub fn remotes_at(&self, t: f64) -> Vec<[f32; 3]> {
+        self.my_sid.map_or(Vec::new(), |me| {
+            self.players
+                .iter()
+                .filter(|(sid, _)| **sid != me)
+                .filter_map(|(_, p)| Some(p.pose.at(t)?))
+                .map(|s| [s.x, s.y, s.z])
+                .collect()
+        })
     }
 
     /// [`PoseSample`] of `sid` at `t` from the snapshots (interpolated), as
