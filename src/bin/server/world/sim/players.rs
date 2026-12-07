@@ -4,15 +4,16 @@ use bitp::sim::{
     collision::{Body, resolve},
 };
 
-pub fn tick(hm: &mut PlayersHM) {
-    step(hm);
-    resolve_collisions(hm);
+pub fn tick(players: &mut PlayersHM) {
+    step(players);
+    resolve_collisions(players);
 }
 
-fn step(hm: &mut PlayersHM) {
-    for player in hm.values_mut() {
-        let sim_intent = player.intent_queue.next();
-        Step::new(&mut player.state, &sim_intent).run();
+fn step(players: &mut PlayersHM) {
+    for player in players.values_mut() {
+        for due in player.intent_queue.pop_due() {
+            Step::new(&mut player.state, &due).run();
+        }
     }
 }
 
@@ -22,9 +23,9 @@ fn step(hm: &mut PlayersHM) {
 ///
 /// Clients only send intents, never positions, so their own collision
 /// prediction has no effect on this
-fn resolve_collisions(hm: &mut PlayersHM) {
+fn resolve_collisions(players: &mut PlayersHM) {
     // Sorted by sid, because HashMap iteration order is random
-    let mut states: Vec<(u32, &mut PlayerState)> = hm
+    let mut states: Vec<(u32, &mut PlayerState)> = players
         .iter_mut()
         .map(|(sid, p)| (*sid, &mut p.state))
         .collect();

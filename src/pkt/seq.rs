@@ -1,6 +1,6 @@
 /// An 8-bit sequence number that compares in a circular (wrapping) number
 /// space.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Default, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Seq(pub u8);
 
 impl Seq {

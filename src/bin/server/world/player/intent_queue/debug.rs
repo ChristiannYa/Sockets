@@ -25,6 +25,8 @@ pub struct PlayerIntentQueueDbg {
     len_min: usize,
     len_max: usize,
 
+    caught_up: u32,
+
     /// Intents thrown away because the queue was full, over the window
     dropped: u32,
 }
@@ -38,38 +40,47 @@ impl PlayerIntentQueueDbg {
             len_sum: 0,
             len_min: usize::MAX,
             len_max: 0,
+            caught_up: 0,
             dropped: 0,
         }
     }
 
     pub fn on_overflow(&mut self) { self.dropped += 1; }
 
-    /// Called once per tick, after the popup, with whjat is still queued:
-    /// how many ticks the newest intent will still wait
-    pub fn on_tick_len(&mut self, len: usize) {
+    // @TODO
+    //
+    // On tick len?
+    //
+    /// How many ticks the newest intent will still wait
+    pub fn on_tick_len(&mut self, len: usize, caught_up: bool) {
         self.len_ticks += 1;
         self.len_sum += len as u32;
         self.len_min = self.len_min.min(len);
         self.len_max = self.len_max.max(len);
+
+        if caught_up {
+            self.caught_up += 1
+        }
 
         if self.len_ticks < LEN_REPORT_TICKS {
             return;
         }
 
         slog!(
-            "queue sid={} waiting min={} avg={:.1} max={} dropped={}",
+            "queue sid={} waiting min={} avg={:.1} max={} dropped={} \
+             caught_up={}",
             self.sid,
             self.len_min,
             self.len_sum as f32 / self.len_ticks as f32,
             self.len_max,
-            self.dropped
+            self.dropped,
+            self.caught_up
         );
 
-        self.len_ticks = 0;
-        self.len_sum = 0;
-        self.len_min = usize::MAX;
-        self.len_max = 0;
-        self.dropped = 0;
+        let (sid, dry_queues) = (self.sid, self.dry_queues);
+        *self = Self::new();
+        self.sid = sid;
+        self.dry_queues = dry_queues;
     }
 
     pub fn on_queue_found(&mut self) {
@@ -87,7 +98,8 @@ impl PlayerIntentQueueDbg {
         self.dry_queues += 1;
         if self.dry_queues == DRY_QUEUES_WARN {
             slog!(
-                "sid={} intent queue ran dry after seq {}, repeating last input",
+                "sid={} intent queue ran dry after seq {}, repeating last \
+                input",
                 self.sid,
                 simed_seq
             );
