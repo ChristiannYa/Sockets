@@ -1,8 +1,10 @@
-use super::super::consts::{
-    TICK_DT_F32,
-    player::{DECC, SPEED},
+use super::{
+    super::consts::{
+        TICK_DT_F32,
+        player::{DECC, SPEED},
+    },
+    Step,
 };
-use super::Step;
 
 pub struct HorizontalStep<'s, 'st> {
     s: &'s mut Step<'st>,
@@ -77,13 +79,13 @@ fn wish_dir(x: f32, z: f32, yaw: f32) -> (f32, f32) {
 #[cfg(test)]
 mod tests {
     use crate::sim::{
-        PlayerIntentSim, PlayerIntentSimEdges, PlayerIntentSimHeld,
-        PlayerState, Step, consts::TICK_DT_F32, step::tests::approx,
+        PlayerIntentSim, PlayerIntentSimEdges, PlayerIntentSimHeld, SimPlayer,
+        Step, consts::TICK_DT_F32, step::tests::approx,
     };
 
     #[test]
     fn fwd_inp_reaches_full_speed_immediately() {
-        let mut p = PlayerState::spawn(0.0, 0.0);
+        let mut p = SimPlayer::spawn(0.0, 0.0);
 
         let inp = PlayerIntentSim::<bool> {
             held: PlayerIntentSimHeld {
@@ -102,7 +104,7 @@ mod tests {
 
     #[test]
     fn yaw_rotates_movemente() {
-        let mut p = PlayerState::spawn(0.0, 0.0);
+        let mut p = SimPlayer::spawn(0.0, 0.0);
         let inp = PlayerIntentSim::<bool> {
             held: PlayerIntentSimHeld {
                 z: -1.0,
@@ -121,7 +123,7 @@ mod tests {
 
     #[test]
     fn diagonal_input_is_clamped() {
-        let mut p = PlayerState::spawn(0.0, 0.0);
+        let mut p = SimPlayer::spawn(0.0, 0.0);
         let inp = PlayerIntentSim::<bool> {
             held: PlayerIntentSimHeld { x: 1.0, z: 1.0, ..Default::default() },
             ..Default::default()
@@ -135,7 +137,7 @@ mod tests {
 
     #[test]
     fn inp_release_stops_in_about_a_third_of_a_second() {
-        let mut p = PlayerState::spawn(0.0, 0.0);
+        let mut p = SimPlayer::spawn(0.0, 0.0);
         let inp = PlayerIntentSim::<bool> {
             held: PlayerIntentSimHeld { z: -1.0, ..Default::default() },
             ..Default::default()
@@ -155,7 +157,7 @@ mod tests {
 
     #[test]
     fn face_stores_held_yaw() {
-        let mut p = PlayerState::spawn(0.0, 0.0);
+        let mut p = SimPlayer::spawn(0.0, 0.0);
         let inp = PlayerIntentSim::<bool> {
             held: PlayerIntentSimHeld { yaw: 1.2, ..Default::default() },
             ..Default::default()
@@ -168,7 +170,7 @@ mod tests {
 
     #[test]
     fn face_yaw_survives_a_missing_intent() {
-        let mut p = PlayerState::spawn(0.0, 0.0);
+        let mut p = SimPlayer::spawn(0.0, 0.0);
         let inp = PlayerIntentSim::<bool> {
             held: PlayerIntentSimHeld { yaw: 1.2, ..Default::default() },
             ..Default::default()
@@ -182,7 +184,7 @@ mod tests {
 
     #[test]
     fn release_keeps_direction() {
-        let mut p = PlayerState::spawn(0.0, 0.0);
+        let mut p = SimPlayer::spawn(0.0, 0.0);
         let inp = PlayerIntentSim::<bool> {
             held: PlayerIntentSimHeld {
                 z: -1.0,

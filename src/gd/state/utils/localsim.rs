@@ -7,25 +7,24 @@ mod dbg;
 mod predictor;
 mod smoothing;
 
-// @TODo
+// @TODO
 //
 // Why would we this super parent struct
 use super::super::players::MyServerState;
 
 use crate::{
     gd::clog::clog,
+    phy::{self, collision::CollisionBody},
     pkt::Seq,
     qua::player::intent as pqua,
     sim::{
-        PlayerIntentSim, PlayerIntentSimEdges, PlayerIntentSimHeld,
-        PlayerState, Step,
-        collision::{self, Body},
+        PlayerIntentSim, PlayerIntentSimEdges, PlayerIntentSimHeld, SimPlayer,
+        Step,
         consts::{
             SS_INTV_S,
             player::{RADIUS, SPEED},
             world::FLOOR_Y,
         },
-        phy,
     },
 };
 use dbg::LocalSimDbg;
@@ -43,11 +42,11 @@ pub struct LocalSim {
     dbg: LocalSimDbg,
 
     /// [`None`] until [`LocalSim::seed`] is called
-    state: Option<PlayerState>,
+    state: Option<SimPlayer>,
 
     /// Our copies of the other player's bodies, at the same tick as `state`.
     /// Pushed by us like on the server, reset on every rebase
-    remotes: Vec<Body>,
+    remotes: Vec<CollisionBody>,
 
     /// Counters of the last intent sent, stepped or not.
     /// [`None`] for the first one, which seeds them
@@ -59,7 +58,7 @@ pub struct LocalSim {
 
     /// The newest server state not yet reconciled against.
     /// A newer one replaces it, since only the latest matters
-    pending: Option<(MyServerState, Vec<Body>)>,
+    pending: Option<(MyServerState, Vec<CollisionBody>)>,
 
     /// Hides corrections on screen by easing the drawn position onto the sim
     /// one
@@ -201,7 +200,7 @@ impl LocalSim {
     /// rest).
     #[func]
     fn seed(&mut self, x: f32, z: f32, yaw: f32) {
-        let mut s = PlayerState::spawn(x, z);
+        let mut s = SimPlayer::spawn(x, z);
         s.yaw = yaw;
         self.state = Some(s);
         self.smoother.reset();
@@ -243,14 +242,14 @@ impl LocalSim {
     /// Whether any [`Body`] is touching `me` or could touch it before the
     /// next snapshot.
     /// _Horizontal only_
-    fn is_anybody_near(me: [f32; 3], bodies: &[Body]) -> bool {
+    fn is_anybody_near(me: [f32; 3], bodies: &[CollisionBody]) -> bool {
         bodies.iter().any(|r| Self::is_body_near(me, r))
     }
 
     /// Whether `b` is touching `me` or could touch it before the next
     /// snapshot.
     /// _Horizontal only_
-    fn is_body_near(me: [f32; 3], b: &Body) -> bool {
+    fn is_body_near(me: [f32; 3], b: &CollisionBody) -> bool {
         let dist = (b.pos[0] - me[0]).hypot(b.pos[2] - me[2]);
 
         // @TODO
@@ -264,7 +263,7 @@ impl LocalSim {
     pub fn push_my_server_state(
         &mut self,
         my_server_state: MyServerState,
-        remotes: Vec<Body>,
+        remotes: Vec<CollisionBody>,
     ) {
         self.pending = Some((my_server_state, remotes))
     }
@@ -274,7 +273,7 @@ impl LocalSim {
     ///
     /// `height` is kept: it is visual only, so the client's own value is
     /// used.
-    fn rebase(state: &mut PlayerState, server: &MyServerState) {
+    fn rebase(state: &mut SimPlayer, server: &MyServerState) {
         let (vx, vy, vz) = server.vel;
         let p = &server.pose;
 
@@ -288,12 +287,18 @@ impl LocalSim {
 
     // @TODO
     //
+    //  Should be done once `Remotes` exists
     // - Should not mention the overlapping logic, it should not care about
     //   it because that logic is not written here
     // - Why document "With us at index 0"? shouldn't it be commented in the
     //   body?
     // - It doesn't actually predict the server's collision, right? isn't it
     //   a wrapper?
+    // - Index 0 doesn't match the server's order: it sorts by sid before
+    //  `resolve`, and order matters with 3+ players. `remotes()` in
+    //  `players.rs` already sorts by sid, but drops the sids. Have it also
+    //  return our own index (how many remotes have a lower sid than ours),
+    //  and insert/remove at that index.
     //
     /// Predicts the server's collision.
     ///
@@ -301,14 +306,14 @@ impl LocalSim {
     /// [`Self::advance`]), then every overlapping pair is split 50/50 like
     /// on the server, with us at index 0
     ///
-    fn collide(state: &mut PlayerState, remotes: &mut Vec<Body>) {
+    fn collide(state: &mut SimPlayer, remotes: &mut Vec<CollisionBody>) {
         Self::run_phy(remotes);
-        remotes.insert(0, Body::from(&*state));
-        collision::resolve(remotes);
+        remotes.insert(0, CollisionBody::from(&*state));
+        phy::collision::resolve(remotes);
         state.pos = remotes.remove(0).pos; // write-back
     }
 
-    fn run_phy(remotes: &mut [Body]) {
+    fn run_phy(remotes: &mut [CollisionBody]) {
         for r in remotes {
             phy::apply_gravity(&mut r.vel);
             phy::integrate(&mut r.pos, &r.vel);

@@ -1,20 +1,19 @@
 mod horizontal;
 mod vertical;
 
-use crate::sim::phy;
-
-use super::{intent::PlayerIntentSim, state::PlayerState};
+use super::{intent::PlayerIntentSim, state::SimPlayer};
+use crate::phy;
 use horizontal::HorizontalStep;
 use vertical::VerticalStep;
 
 pub struct Step<'a> {
-    p: &'a mut PlayerState,
+    p: &'a mut SimPlayer,
     sim_intent: &'a PlayerIntentSim<bool>,
 }
 
 impl<'a> Step<'a> {
     pub fn new(
-        p: &'a mut PlayerState,
+        p: &'a mut SimPlayer,
         sim_intent: &'a PlayerIntentSim<bool>,
     ) -> Self {
         Step { p, sim_intent }
@@ -39,7 +38,7 @@ mod tests {
 
     #[test]
     fn gravity_spawned_stays_put() {
-        let mut p = PlayerState::spawn(3.0, -2.0);
+        let mut p = SimPlayer::spawn(3.0, -2.0);
         let inp = PlayerIntentSim::<bool>::default();
 
         for _ in 0..60 {
@@ -52,7 +51,7 @@ mod tests {
 
     #[test]
     fn gravity_lands_on_time() {
-        let mut p = PlayerState::spawn(0.0, 0.0);
+        let mut p = SimPlayer::spawn(0.0, 0.0);
         p.pos[1] = FLOOR_Y + 5.0;
         p.is_on_floor = false;
         let inp = PlayerIntentSim::<bool>::default();

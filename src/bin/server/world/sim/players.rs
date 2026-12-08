@@ -1,7 +1,7 @@
 use crate::world::player::PlayersHM;
-use bitp::sim::{
-    PlayerState, Step,
-    collision::{Body, resolve},
+use bitp::{
+    phy::{self, collision::CollisionBody},
+    sim::{SimPlayer, Step},
 };
 
 pub fn tick(players: &mut PlayersHM) {
@@ -25,15 +25,17 @@ fn step(players: &mut PlayersHM) {
 /// prediction has no effect on this
 fn resolve_collisions(players: &mut PlayersHM) {
     // Sorted by sid, because HashMap iteration order is random
-    let mut states: Vec<(u32, &mut PlayerState)> = players
+    let mut states: Vec<(u32, &mut SimPlayer)> = players
         .iter_mut()
         .map(|(sid, p)| (*sid, &mut p.state))
         .collect();
     states.sort_unstable_by_key(|(sid, _)| *sid);
 
-    let mut bodies: Vec<Body> =
-        states.iter().map(|(_, p)| Body::from(&**p)).collect();
-    resolve(&mut bodies);
+    let mut bodies: Vec<CollisionBody> = states
+        .iter()
+        .map(|(_, p)| CollisionBody::from(&**p))
+        .collect();
+    phy::collision::resolve(&mut bodies);
 
     // Write-back (Body holds its own pos)
     for ((_, p), b) in states.iter_mut().zip(&bodies) {

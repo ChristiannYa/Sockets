@@ -1,3 +1,5 @@
+pub mod collision;
+
 use crate::sim::consts::{TICK_DT_F32, player::GRAVITY, world::FLOOR_Y};
 
 pub fn apply_gravity(vel: &mut [f32; 3]) { vel[1] -= GRAVITY * TICK_DT_F32; }

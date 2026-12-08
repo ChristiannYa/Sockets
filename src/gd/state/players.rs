@@ -7,11 +7,9 @@ mod records;
 use super::GAP_WARN_S;
 use crate::{
     bits::{DecodeType, PacketSchema},
+    phy::collision::CollisionBody,
     pkt::Seq,
-    sim::{
-        collision::Body,
-        consts::player::{HEIGHT, RADIUS},
-    },
+    sim::consts::player::{HEIGHT, RADIUS},
 };
 use debug::PlayersStateDbg;
 use godot::prelude::{
@@ -204,14 +202,14 @@ impl PlayerStates {
     }
 
     /// Every other player's newest known [`Body`], sorted by sid
-    pub fn remotes(&self) -> Vec<Body> {
+    pub fn remotes(&self) -> Vec<CollisionBody> {
         // We can't tell which player is us until our own sid is known, and
         // colliding with our own snapshot would push us around
         let Some(me) = self.my_sid else {
             return Vec::new();
         };
 
-        let mut remotes: Vec<(u32, Body)> = self
+        let mut remotes: Vec<(u32, CollisionBody)> = self
             .players
             .iter()
             .filter(|(sid, _)| **sid != me)
@@ -220,7 +218,7 @@ impl PlayerStates {
             .map(|(sid, sn, vel)| {
                 (
                     sid,
-                    Body {
+                    CollisionBody {
                         pos: [sn.x, sn.y, sn.z],
                         vel,
                         h: HEIGHT,

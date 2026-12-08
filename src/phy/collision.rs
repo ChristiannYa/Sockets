@@ -1,5 +1,4 @@
-use super::PlayerState;
-use crate::sim::consts::player::RADIUS;
+use crate::sim::{SimPlayer, consts::player::RADIUS};
 
 /// Max collision passes per tick.
 ///
@@ -20,7 +19,7 @@ const EPS: f32 = 1e-4;
 ///
 /// Fits players and round props (trees, posts). Walls and other box shapes
 /// don't fit: they would need their own shape and box-vs-cylinder overlap
-pub struct Body {
+pub struct CollisionBody {
     pub vel: [f32; 3],
 
     // @TODO
@@ -33,9 +32,9 @@ pub struct Body {
     pub r: f32,
 }
 
-impl From<&PlayerState> for Body {
-    fn from(p: &PlayerState) -> Self {
-        Body { pos: p.pos, vel: p.vel, h: p.height, r: RADIUS }
+impl From<&SimPlayer> for CollisionBody {
+    fn from(p: &SimPlayer) -> Self {
+        CollisionBody { pos: p.pos, vel: p.vel, h: p.height, r: RADIUS }
     }
 }
 
@@ -49,7 +48,7 @@ pub struct Overlap {
 }
 
 /// [`None`] when they don't overlap, either vertically or on x/z
-pub fn overlap(a: &Body, b: &Body) -> Option<Overlap> {
+pub fn overlap(a: &CollisionBody, b: &CollisionBody) -> Option<Overlap> {
     // No vertical overlap (feet are pos[1], top is pos[1] + height): one
     // body is above the other, so they don't collide
     if a.pos[1] >= b.pos[1] + b.h || b.pos[1] >= a.pos[1] + a.h {
@@ -96,7 +95,7 @@ pub fn relax(mut pass: impl FnMut() -> bool) {
 
 /// Splits every overlapping pair until nothing moves (at most [`PASSES`]).
 /// Order of `bodies` matters for determinism
-pub fn resolve(bodies: &mut [Body]) {
+pub fn resolve(bodies: &mut [CollisionBody]) {
     relax(|| {
         let mut moved = false;
         for j in 1..bodies.len() {
@@ -112,7 +111,7 @@ pub fn resolve(bodies: &mut [Body]) {
 
 /// Pushes two overlapping bodies apart along the x/z line between them.
 /// Returns whether anything moved
-fn split(a: &mut Body, b: &mut Body) -> bool {
+fn split(a: &mut CollisionBody, b: &mut CollisionBody) -> bool {
     let Some(o) = overlap(a, b) else {
         return false;
     };
@@ -128,9 +127,11 @@ fn split(a: &mut Body, b: &mut Body) -> bool {
 mod tests {
     use super::*;
 
-    fn body(x: f32, z: f32) -> Body { Body::from(&PlayerState::spawn(x, z)) }
+    fn body(x: f32, z: f32) -> CollisionBody {
+        CollisionBody::from(&SimPlayer::spawn(x, z))
+    }
 
-    fn dist(a: &Body, b: &Body) -> f32 {
+    fn dist(a: &CollisionBody, b: &CollisionBody) -> f32 {
         (b.pos[0] - a.pos[0]).hypot(b.pos[2] - a.pos[2])
     }
 

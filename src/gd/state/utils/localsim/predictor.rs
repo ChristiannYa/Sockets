@@ -1,8 +1,9 @@
 use super::LocalSim;
 use crate::{
+    phy::collision::CollisionBody,
     pkt::Seq,
     qua::player as pqua,
-    sim::{PlayerIntentSim, PlayerState, Step, collision::Body},
+    sim::{PlayerIntentSim, SimPlayer, Step},
     util::now,
 };
 use std::collections::VecDeque;
@@ -43,7 +44,7 @@ pub fn pos_tolerance() -> f32 {
 }
 
 /// Distance between the predicted position and the one the server sent
-pub fn pos_err(predicted: &PlayerState, server: [f32; 3]) -> f32 {
+pub fn pos_err(predicted: &SimPlayer, server: [f32; 3]) -> f32 {
     let d = |i: usize| predicted.pos[i] - server[i];
     (d(0).powi(2) + d(1).powi(2) + d(2).powi(2)).sqrt()
 }
@@ -57,7 +58,7 @@ struct Entry {
     intent: PlayerIntentSim<bool>,
 
     /// The full state after the step
-    after: PlayerState,
+    after: SimPlayer,
 }
 
 /// Remembers what the client predicted so that a snapshot can be checked
@@ -87,7 +88,7 @@ impl Predictor {
         &mut self,
         seq: Seq,
         intent: PlayerIntentSim<bool>,
-        after: PlayerState,
+        after: SimPlayer,
     ) {
         debug_assert!(
             self.ring
@@ -110,7 +111,7 @@ impl Predictor {
     /// never recored, or it already fell out of the ring).
     /// What remains is exactly the unacked intents, oldest first, for the
     /// replay
-    pub fn ack(&mut self, simed_seq: Seq) -> Option<PlayerState> {
+    pub fn ack(&mut self, simed_seq: Seq) -> Option<SimPlayer> {
         let predicted = self
             .ring
             .iter()
@@ -129,8 +130,8 @@ impl Predictor {
     /// a disagreement that has just been corrected.
     pub fn replay(
         &mut self,
-        state: &mut PlayerState,
-        remotes: &mut Vec<Body>,
+        state: &mut SimPlayer,
+        remotes: &mut Vec<CollisionBody>,
     ) {
         for en in &mut self.ring {
             // Must step exactly like LocalSim::tick (movement then

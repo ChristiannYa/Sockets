@@ -1,7 +1,7 @@
 mod intent_queue;
 
 use super::{player::intent_queue::PlayerIntentQueue, sim};
-use bitp::{pkt::FieldName, qua, sim::PlayerState};
+use bitp::{pkt::FieldName, qua, sim::SimPlayer};
 use std::collections::HashMap;
 
 pub type PlayersHM = HashMap<u32, Player>;
@@ -37,14 +37,14 @@ impl Players {
 }
 
 pub struct Player {
-    pub state: PlayerState,
+    pub state: SimPlayer,
     pub intent_queue: PlayerIntentQueue,
 }
 
 impl Player {
     pub fn new(x: f32, z: f32) -> Self {
         Player {
-            state: PlayerState::spawn(x, z),
+            state: SimPlayer::spawn(x, z),
             intent_queue: PlayerIntentQueue::new(),
         }
     }

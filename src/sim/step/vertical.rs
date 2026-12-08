@@ -21,14 +21,14 @@ impl<'s, 'st> VerticalStep<'s, 'st> {
 #[cfg(test)]
 mod tests {
     use crate::sim::{
-        PlayerIntentSim, PlayerIntentSimEdges, PlayerState, Step,
+        PlayerIntentSim, PlayerIntentSimEdges, SimPlayer, Step,
         consts::world::FLOOR_Y, step::tests::approx,
     };
 
     #[test]
     // "Apex": Highest point of a jump
     fn jump_airtime_and_apex() {
-        let mut p = PlayerState::spawn(0.0, 0.0);
+        let mut p = SimPlayer::spawn(0.0, 0.0);
         let inp = PlayerIntentSim::<bool> {
             edges: PlayerIntentSimEdges { jump: true },
             ..Default::default()
@@ -56,7 +56,7 @@ mod tests {
 
     #[test]
     fn jump_ignored_in_air() {
-        let mut p = PlayerState::spawn(0.0, 0.0);
+        let mut p = SimPlayer::spawn(0.0, 0.0);
         p.pos[1] = FLOOR_Y + 5.0;
         p.is_on_floor = false;
 
