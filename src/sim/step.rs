@@ -1,11 +1,9 @@
 mod horizontal;
 mod vertical;
 
-use super::{
-    consts::{TICK_DT_F32, player::GRAVITY, world::FLOOR_Y},
-    intent::PlayerIntentSim,
-    state::PlayerState,
-};
+use crate::sim::phy;
+
+use super::{intent::PlayerIntentSim, state::PlayerState};
 use horizontal::HorizontalStep;
 use vertical::VerticalStep;
 
@@ -23,39 +21,19 @@ impl<'a> Step<'a> {
     }
 
     pub fn run(&mut self) {
-        self.apply_gravity();
+        phy::apply_gravity(&mut self.p.vel);
         HorizontalStep::new(self).run();
         VerticalStep::new(self).run();
-        self.integrate();
-        self.temp_floor();
-    }
-
-    fn apply_gravity(&mut self) { self.p.vel[1] -= GRAVITY * TICK_DT_F32; }
-
-    fn integrate(&mut self) {
-        self.p.pos[0] += self.p.vel[0] * TICK_DT_F32;
-        self.p.pos[1] += self.p.vel[1] * TICK_DT_F32;
-        self.p.pos[2] += self.p.vel[2] * TICK_DT_F32;
-    }
-
-    // @TODO
-    //
-    // When terrain replaces the flat floor, the local sim's `advance` fn
-    // needs the same change
-    fn temp_floor(&mut self) {
-        if self.p.pos[1] <= FLOOR_Y {
-            self.p.pos[1] = FLOOR_Y;
-            self.p.vel[1] = 0.0;
-            self.p.is_on_floor = true;
-        } else {
-            self.p.is_on_floor = false;
-        }
+        phy::integrate(&mut self.p.pos, &self.p.vel);
+        self.p.is_on_floor =
+            phy::clamp_floor(&mut self.p.pos, &mut self.p.vel);
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::sim::consts::world::FLOOR_Y;
 
     pub fn approx(a: f32, b: f32) -> bool { (a - b).abs() < 1e-4 }
 

@@ -1,6 +1,7 @@
 pub mod collision;
 pub mod consts;
 mod intent;
+pub mod phy;
 mod state;
 mod step;
 

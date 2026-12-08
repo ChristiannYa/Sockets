@@ -7,7 +7,11 @@ mod dbg;
 mod predictor;
 mod smoothing;
 
+// @TODo
+//
+// Why would we this super parent struct
 use super::super::players::MyServerState;
+
 use crate::{
     gd::clog::clog,
     pkt::Seq,
@@ -15,12 +19,13 @@ use crate::{
     sim::{
         PlayerIntentSim, PlayerIntentSimEdges, PlayerIntentSimHeld,
         PlayerState, Step,
-        collision::{Body, resolve},
+        collision::{self, Body},
         consts::{
-            SS_INTV_S, TICK_DT_F32,
-            player::{GRAVITY, RADIUS, SPEED},
+            SS_INTV_S,
+            player::{RADIUS, SPEED},
             world::FLOOR_Y,
         },
+        phy,
     },
 };
 use dbg::LocalSimDbg;
@@ -32,10 +37,6 @@ use smoothing::Smoother;
 /// both bodies can close in by it before the next snapshot
 const NEAR_MARGIN: f32 = 2.0 * SPEED * SS_INTV_S as f32;
 
-// @TODO
-//
-// Shouldn't we do Vec<(u32, Body, Smoother)> instead of three different
-// remote properties?
 #[derive(GodotClass)]
 #[class(base = RefCounted, no_init)]
 pub struct LocalSim {
@@ -167,7 +168,7 @@ impl LocalSim {
                 //
                 // Else what?
                 for _ in 0..self.predictor.len() {
-                    Self::advance(&mut self.remotes);
+                    Self::run_phy(&mut self.remotes);
                 }
             }
         }
@@ -301,36 +302,17 @@ impl LocalSim {
     /// on the server, with us at index 0
     ///
     fn collide(state: &mut PlayerState, remotes: &mut Vec<Body>) {
-        Self::advance(remotes);
+        Self::run_phy(remotes);
         remotes.insert(0, Body::from(&*state));
-        resolve(remotes);
+        collision::resolve(remotes);
         state.pos = remotes.remove(0).pos; // write-back
     }
 
-    // @TODO
-    //
-    // Even though we're in this local sim module, this seems more like
-    // regular simulation...maybe add a `advance_x/y` functions in the
-    // main sim module
-    //
-    /// Moves the remotes one tick: by their last known velocity, with
-    /// gravity and the floor applied the same way and in the same order as
-    /// [`Step::run`]. Remotes have no intents on the client, so they never
-    /// jump here: a jump shows up with the next snapshot's velocity
-    fn advance(remotes: &mut [Body]) {
+    fn run_phy(remotes: &mut [Body]) {
         for r in remotes {
-            r.vel[1] -= GRAVITY * TICK_DT_F32;
-
-            r.pos[0] += r.vel[0] * TICK_DT_F32;
-            r.pos[1] += r.vel[1] * TICK_DT_F32;
-            r.pos[2] += r.vel[2] * TICK_DT_F32;
-
-            // Same as `Step::temp_floor`: valid as long as the floor is a
-            // flat plane
-            if r.pos[1] <= FLOOR_Y {
-                r.pos[1] = FLOOR_Y;
-                r.vel[1] = 0.0;
-            }
+            phy::apply_gravity(&mut r.vel);
+            phy::integrate(&mut r.pos, &r.vel);
+            phy::clamp_floor(&mut r.pos, &mut r.vel);
         }
     }
 

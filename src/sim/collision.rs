@@ -10,8 +10,8 @@ const PASSES: usize = 4;
 
 /// Distances under this (meters) count as zero.
 ///
-/// - Bodies closerr than `reach` by less than this count as just touching, so
-///   float noise doesn't cause tiny pushes that keep every pass "moving"
+/// - Bodies closerr than `reach` by less than this count as just touching,
+///   so float noise doesn't cause tiny pushes that keep every pass "moving"
 /// - Centers closer than this have no usable direction between them, so a
 ///   fixed one is used
 const EPS: f32 = 1e-4;
