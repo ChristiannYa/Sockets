@@ -2,7 +2,7 @@ use crate::sim::consts::player;
 use godot::prelude::{GodotClass, godot_api};
 
 #[derive(GodotClass)]
-#[class(base = Object, no_init)]
+#[class(base = Object, no_init, rename = RsPlayerConsts)]
 pub struct PlayerConsts;
 
 #[rustfmt::skip]

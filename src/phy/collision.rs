@@ -26,7 +26,7 @@ pub struct CollisionBody {
     //
     // Only used to move local copies of other players between snapshots.
     // Check if its needs a relocation
-    pub pos: [f32; 3],
+    pub coords: [f32; 3],
 
     pub h: f32,
     pub r: f32,
@@ -34,7 +34,7 @@ pub struct CollisionBody {
 
 impl From<&SimPlayer> for CollisionBody {
     fn from(p: &SimPlayer) -> Self {
-        CollisionBody { pos: p.pos, vel: p.vel, h: p.height, r: RADIUS }
+        CollisionBody { coords: p.pos, vel: p.vel, h: p.height, r: RADIUS }
     }
 }
 
@@ -47,16 +47,16 @@ pub struct Overlap {
     pub depth: f32,
 }
 
-/// [`None`] when they don't overlap, either vertically or on x/z
+/// `None` when they don't overlap, either vertically or on x/z
 pub fn overlap(a: &CollisionBody, b: &CollisionBody) -> Option<Overlap> {
     // No vertical overlap (feet are pos[1], top is pos[1] + height): one
     // body is above the other, so they don't collide
-    if a.pos[1] >= b.pos[1] + b.h || b.pos[1] >= a.pos[1] + a.h {
+    if a.coords[1] >= b.coords[1] + b.h || b.coords[1] >= a.coords[1] + a.h {
         return None;
     }
 
     // Offset from a to b on x/z
-    let (dx, dz) = (b.pos[0] - a.pos[0], b.pos[2] - a.pos[2]);
+    let (dx, dz) = (b.coords[0] - a.coords[0], b.coords[2] - a.coords[2]);
     let dist = dx.hypot(dz);
 
     // Center-to-center distance at which they touch
@@ -82,7 +82,7 @@ pub fn overlap(a: &CollisionBody, b: &CollisionBody) -> Option<Overlap> {
     Some(Overlap { n, depth: reach - dist })
 }
 
-/// Runs `pass` until it moves nothing, at most [`PASSES`] times.
+/// Runs `pass` until it moves nothing, at most `PASSES` times.
 ///
 /// `pass` returns whether it moved anything
 pub fn relax(mut pass: impl FnMut() -> bool) {
@@ -93,7 +93,7 @@ pub fn relax(mut pass: impl FnMut() -> bool) {
     }
 }
 
-/// Splits every overlapping pair until nothing moves (at most [`PASSES`]).
+/// Splits every overlapping pair until nothing moves (at most `PASSES`).
 /// Order of `bodies` matters for determinism
 pub fn resolve(bodies: &mut [CollisionBody]) {
     relax(|| {
@@ -116,10 +116,10 @@ fn split(a: &mut CollisionBody, b: &mut CollisionBody) -> bool {
         return false;
     };
     let push = o.depth * 0.5;
-    a.pos[0] -= o.n[0] * push;
-    a.pos[2] -= o.n[1] * push;
-    b.pos[0] += o.n[0] * push;
-    b.pos[2] += o.n[1] * push;
+    a.coords[0] -= o.n[0] * push;
+    a.coords[2] -= o.n[1] * push;
+    b.coords[0] += o.n[0] * push;
+    b.coords[2] += o.n[1] * push;
     true
 }
 
@@ -132,7 +132,7 @@ mod tests {
     }
 
     fn dist(a: &CollisionBody, b: &CollisionBody) -> f32 {
-        (b.pos[0] - a.pos[0]).hypot(b.pos[2] - a.pos[2])
+        (b.coords[0] - a.coords[0]).hypot(b.coords[2] - a.coords[2])
     }
 
     #[test]
@@ -144,7 +144,7 @@ mod tests {
         let [a, b] = &bs;
         assert!((dist(a, b) - 2.0 * RADIUS).abs() < 1e-3);
         // Midpoint (0.2) is preserved: both moved by the same amount
-        assert!((a.pos[0] + b.pos[0] - 0.4).abs() < 1e-3);
+        assert!((a.coords[0] + b.coords[0] - 0.4).abs() < 1e-3);
     }
 
     #[test]
@@ -153,8 +153,8 @@ mod tests {
 
         resolve(&mut bs);
 
-        assert_eq!(bs[0].pos, [0.0, 0.0, 0.0]);
-        assert_eq!(bs[1].pos, [3.0, 0.0, 0.0]);
+        assert_eq!(bs[0].coords, [0.0, 0.0, 0.0]);
+        assert_eq!(bs[1].coords, [3.0, 0.0, 0.0]);
     }
 
     #[test]
@@ -163,18 +163,18 @@ mod tests {
 
         resolve(&mut bs);
 
-        assert!((bs[0].pos[0] + RADIUS).abs() < 1e-3);
-        assert!((bs[1].pos[0] - RADIUS).abs() < 1e-3);
+        assert!((bs[0].coords[0] + RADIUS).abs() < 1e-3);
+        assert!((bs[1].coords[0] - RADIUS).abs() < 1e-3);
     }
 
     #[test]
     fn bodies_at_different_heights_dont_collide() {
         let mut bs = [body(0.0, 0.0), body(0.1, 0.0)];
-        bs[1].pos[1] = 5.0; // well above a's head
+        bs[1].coords[1] = 5.0; // well above a's head
 
         resolve(&mut bs);
 
-        assert_eq!(bs[0].pos[0], 0.0);
-        assert_eq!(bs[1].pos[0], 0.1);
+        assert_eq!(bs[0].coords[0], 0.0);
+        assert_eq!(bs[1].coords[0], 0.1);
     }
 }

@@ -39,6 +39,6 @@ fn resolve_collisions(players: &mut PlayersHM) {
 
     // Write-back (Body holds its own pos)
     for ((_, p), b) in states.iter_mut().zip(&bodies) {
-        p.pos = b.pos
+        p.pos = b.coords
     }
 }

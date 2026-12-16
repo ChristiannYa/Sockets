@@ -42,7 +42,7 @@ impl PlayerIntentQueue {
         }
     }
 
-    pub fn queue(&mut self, seq: Seq, sim: PlayerIntentSim<u8>) {
+    pub fn q(&mut self, seq: Seq, sim: PlayerIntentSim<u8>) {
         if self
             .latest_seq
             .is_some_and(|latest| !seq.is_newer_than(latest))
@@ -130,8 +130,8 @@ mod tests {
     fn first_intent_only_seeds() {
         let mut q = PlayerIntentQueue::new();
         // Not 0 on purpose: a joiner's counter can start anywhere
-        q.queue(Seq(0), sim(5));
-        q.queue(Seq(1), sim(5));
+        q.q(Seq(0), sim(5));
+        q.q(Seq(1), sim(5));
 
         assert!(!q.pop_next().edges.jump);
         assert!(!q.pop_next().edges.jump);
@@ -140,9 +140,9 @@ mod tests {
     #[test]
     fn counter_change_fires_once() {
         let mut q = PlayerIntentQueue::new();
-        q.queue(Seq(0), sim(1));
-        q.queue(Seq(1), sim(2));
-        q.queue(Seq(2), sim(2));
+        q.q(Seq(0), sim(1));
+        q.q(Seq(1), sim(2));
+        q.q(Seq(2), sim(2));
 
         let jumps: Vec<bool> =
             (0..3).map(|_| q.pop_next().edges.jump).collect();
@@ -156,7 +156,7 @@ mod tests {
         // One over the reserve is left after every pop
         let mut seq: u8 = 0;
         while q.queue.len() < INTENT_RESERVE + 2 {
-            q.queue(Seq(seq), sim(0));
+            q.q(Seq(seq), sim(0));
             seq += 1;
         }
 
@@ -165,7 +165,7 @@ mod tests {
             if q.pop_due().count() == 2 {
                 extra_at.push(tick);
             }
-            q.queue(Seq(seq), sim(0));
+            q.q(Seq(seq), sim(0));
             seq += 1;
         }
 

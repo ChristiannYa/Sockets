@@ -92,8 +92,7 @@ mod tests {
                 .enumerate()
                 .all(|(ind, (_, field_val))| {
                     let (_, field_read_value) = &field_reads[ind];
-                    let matches = *field_val == *field_read_value;
-                    matches
+                    *field_val == *field_read_value
                 });
 
         if all_reads_match {

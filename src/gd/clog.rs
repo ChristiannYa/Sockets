@@ -23,7 +23,7 @@ macro_rules! clog {
 pub(crate) use clog;
 
 #[derive(GodotClass)]
-#[class(base = RefCounted, no_init)]
+#[class(base = RefCounted, no_init, rename = RsClientLog)]
 pub struct ClientLog;
 
 #[godot_api]

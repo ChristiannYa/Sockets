@@ -29,7 +29,7 @@ pub fn recv(manager: &mut Manager, skt_src: SocketAddr, buf: &[u8]) {
     };
 
     if let Some(player) = manager.world.player_mut_ref(sid) {
-        player.intent_queue.queue(seq, sim);
+        player.intent_queue.q(seq, sim);
     }
 }
 
