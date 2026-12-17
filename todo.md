@@ -47,6 +47,24 @@
 
 # For later
 
+1. ( ) **Finer aim yaw.** Do it once shooting exists. The server will
+   decide hits with the yaw it receives, not the exact one the player
+   aimed with. Today's step is 0.35 degrees, so a shot can be off by half
+   of it, and the miss grows with the distance:
+
+    | distance | 10 bits (today) | 16 bits |
+    | -------- | --------------- | ------- |
+    | 20 m     | ~6 cm           | ~1 mm   |
+    | 50 m     | ~15 cm          | ~2.4 mm |
+    - The snapshot's yaw (`FieldName::Yaw`) uses the same step, `YAW` in
+      `qua/player/intent.rs`. Give it its own 10-bit step first, or its
+      values won't fit in its 10 bits anymore.
+    - Then change both together: `YAW` to a step of `TAU / 65536` and an
+      offset of 32768, and `IntentYaw` in `pkt/fields/lengths.rs` from 10
+      to 16 bits.
+    - The intent packet doesn't grow: its fields take 33 bits, padded to
+      40.
+
 1. ( ) **Harden `BitReader::read`.** A malformed or truncated packet can
    still crash the server thread, which only matters if anything other
    than your own clients can reach it.
